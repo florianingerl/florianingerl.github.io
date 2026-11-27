@@ -187,6 +187,189 @@ function sigSchueler(f: ContractFields): ContractBlock[] {
   ];
 }
 
+interface RefundContent {
+  heading: string;
+  lead: string;
+  memoryFull: string;
+  memoryShort: string;
+  equivalent: string;
+  intro: {
+    allOrNothing: (goal: string, memoryFull: string) => string;
+    fourHourBonus: (goal: string, memoryFull: string) => string;
+  };
+  items: (goal: string, memoryFull: string, memoryShort: string, equivalent: string) => string[];
+}
+
+const REFUND_CONTENT: Record<AppLocale, RefundContent> = {
+  de: {
+    heading: "2. Rückzahlung",
+    lead: "Insbesondere ist das Geld fällig und wird nicht zurückgezahlt, wenn:",
+    memoryFull:
+      "ein Gedächtnisprotokoll der Prüfungsaufgaben und deine Einschätzung, was bei der Vorbereitung und in der Prüfung schiefgelaufen ist",
+    memoryShort: "Gedächtnisprotokoll",
+    equivalent: "oder auf dem gleichwertigen Nachweis",
+    intro: {
+      allOrNothing: (goal, memoryFull) =>
+        `Nur in einem einzigen Fall bin ich verpflichtet, dir das ganze Geld zurückzuzahlen: Du zeigst mir ` +
+        `Bilder der korrigierten Prüfung mit dem nicht erreichten Ziel (**${goal}**) aus der Einsicht. ` +
+        `Falls in der Einsicht keine Fotografien erlaubt sind, kannst du mir auch einen anderen Nachweis, ` +
+        `dass du nicht bestanden hast, sowie ${memoryFull} schicken.`,
+      fourHourBonus: (goal, memoryFull) =>
+        `Ich erstatte dir 6 Euro pro Stunde nur in dem folgenden Fall zurück: Du zeigst mir Bilder der ` +
+        `korrigierten Prüfung mit dem nicht erreichten Ziel (**${goal}**) aus der Einsicht. Falls in der ` +
+        `Einsicht keine Fotografien erlaubt sind, kannst du mir auch einen anderen Nachweis, dass du ` +
+        `nicht bestanden hast, sowie ${memoryFull} schicken.`,
+    },
+    items: (goal, memoryFull, memoryShort, equivalent) => [
+      "du aus irgendeinem Grund (Krankheit etc.) nicht zur Prüfung antrittst;",
+      `du die Prüfung schreibst, dein Ziel (**${goal}**) nicht erreichst und dann weder Bilder von der ` +
+        `Einsicht lieferst noch mir ${memoryFull} schickst;`,
+      `auf den Bildern der korrigierten Prüfung ${equivalent} das Datum, der Name, die Note oder die ` +
+        `Schule/Hochschule/Universität nicht sichtbar sind, sodass es sich um eine andere Prüfung ` +
+        `handeln könnte;`,
+      `die Bilder von der Einsicht oder dein ${memoryShort} nicht zeigen, dass du versucht hast, die ` +
+        `Aufgaben zu lösen (d. h. es ist nicht möglich, sich krank zur Prüfung zu schleppen, nur den ` +
+        `Namen darauf zu schreiben und dann Bilder leerer Seiten zu schicken).`,
+    ],
+  },
+  en: {
+    heading: "2. Refund",
+    lead: "In particular, the money is due and will not be refunded if:",
+    memoryFull:
+      "a written record from memory of the exam questions and your view of what went wrong in our preparation and during the exam",
+    memoryShort: "written record from memory",
+    equivalent: "(or the equivalent proof)",
+    intro: {
+      allOrNothing: (goal, memoryFull) =>
+        `Only in one single case am I obliged to refund the whole amount: you show me pictures of the ` +
+        `corrected exam with the goal not reached (**${goal}**) from the exam inspection. Should taking ` +
+        `pictures in the inspection not be allowed, you can also send me another proof that you didn't ` +
+        `pass and ${memoryFull}.`,
+      fourHourBonus: (goal, memoryFull) =>
+        `I will refund 6 euros per lesson only in the following case: you show me pictures of the ` +
+        `corrected exam with the goal not reached (**${goal}**) from the exam inspection. Should taking ` +
+        `pictures in the inspection not be allowed, you can also send me another proof that you didn't ` +
+        `pass and ${memoryFull}.`,
+    },
+    items: (goal, memoryFull, memoryShort, equivalent) => [
+      "you do not sit the exam for any reason (illness, etc.);",
+      `you sit the exam, do not reach your goal (**${goal}**) and then neither provide pictures from ` +
+        `the inspection nor send me ${memoryFull};`,
+      `the date, the name, the grade or the school/college/university are not visible on the pictures ` +
+        `of the corrected exam ${equivalent}, so that it could be a different exam;`,
+      `the pictures from the inspection or your ${memoryShort} do not show that you tried to solve the ` +
+        `tasks (that is, it is not possible to drag yourself to the exam while ill, only write your name ` +
+        `on it and then send pictures of blank pages).`,
+    ],
+  },
+  fr: {
+    heading: "2. Remboursement",
+    lead: "En particulier, l'argent est dû et ne sera pas remboursé si :",
+    memoryFull:
+      "un compte rendu des exercices de l'examen rédigé de mémoire et ton avis sur ce qui a mal tourné dans notre préparation et pendant l'examen",
+    memoryShort: "ton compte rendu rédigé de mémoire",
+    equivalent: "(ou la preuve équivalente)",
+    intro: {
+      allOrNothing: (goal, memoryFull) =>
+        `Dans un seul cas je suis obligé de rembourser la totalité du montant : tu me montres les photos ` +
+        `de la copie corrigée avec l'objectif non atteint (**${goal}**) prises lors de la consultation ` +
+        `des copies. Si la prise de photos n'est pas autorisée lors de la consultation, tu peux aussi ` +
+        `m'envoyer une autre preuve que tu n'as pas réussi ainsi que ${memoryFull}.`,
+      fourHourBonus: (goal, memoryFull) =>
+        `Je ne rembourse 6 euros par cours que dans le cas suivant : tu me montres les photos de la ` +
+        `copie corrigée avec l'objectif non atteint (**${goal}**) prises lors de la consultation des ` +
+        `copies. Si la prise de photos n'est pas autorisée lors de la consultation, tu peux aussi ` +
+        `m'envoyer une autre preuve que tu n'as pas réussi ainsi que ${memoryFull}.`,
+    },
+    items: (goal, memoryFull, memoryShort, equivalent) => [
+      "tu ne te présentes pas à l'examen pour une raison quelconque (maladie, etc.) ;",
+      `tu passes l'examen, tu n'atteins pas ton objectif (**${goal}**) et tu ne fournis ensuite ni ` +
+        `photos de la consultation ni ${memoryFull};`,
+      `la date, le nom, la note ou l'école/collège/université ne sont pas visibles sur les photos de la ` +
+        `copie corrigée ${equivalent}, de sorte qu'il pourrait s'agir d'un autre examen ;`,
+      `les photos de la consultation ou ${memoryShort} ne montrent pas que tu as essayé de résoudre les ` +
+        `exercices (c'est-à-dire qu'il n'est pas possible de se traîner malade à l'examen, d'y écrire ` +
+        `seulement son nom et d'envoyer ensuite les photos des pages blanches).`,
+    ],
+  },
+  es: {
+    heading: "2. Reembolso",
+    lead: "En particular, el dinero se debe y no se devolverá si:",
+    memoryFull:
+      "un informe escrito de memoria sobre los ejercicios del examen y tu opinión sobre lo que salió mal en nuestra preparación y durante el examen",
+    memoryShort: "tu informe escrito de memoria",
+    equivalent: "(o la prueba equivalente)",
+    intro: {
+      allOrNothing: (goal, memoryFull) =>
+        `Solo en un único caso estoy obligado a devolver la totalidad del importe: me muestras las fotos ` +
+        `del examen corregido con el objetivo no alcanzado (**${goal}**) realizadas en la consulta del ` +
+        `examen. Si no se permite hacer fotos en la consulta, también puedes enviarme otra prueba de que ` +
+        `no aprobaste y ${memoryFull}.`,
+      fourHourBonus: (goal, memoryFull) =>
+        `Solo devolveré 6 euros por clase en el siguiente caso: me muestras las fotos del examen ` +
+        `corregido con el objetivo no alcanzado (**${goal}**) realizadas en la consulta del examen. Si ` +
+        `no se permite hacer fotos en la consulta, también puedes enviarme otra prueba de que no ` +
+        `aprobaste y ${memoryFull}.`,
+    },
+    items: (goal, memoryFull, memoryShort, equivalent) => [
+      "no te presentas al examen por cualquier motivo (enfermedad, etc.);",
+      `haces el examen, no alcanzas tu objetivo (**${goal}**) y luego no aportas fotos de la consulta ` +
+        `ni ${memoryFull};`,
+      `en las fotos del examen corregido ${equivalent} no se ven la fecha, el nombre, la nota o la ` +
+        `escuela/colegio/universidad, de modo que podría tratarse de otro examen;`,
+      `en las fotos de la consulta o en ${memoryShort} no se ve que intentaste resolver las tareas (es ` +
+        `decir, no es posible arrastrarte enfermo al examen, escribir solo tu nombre y luego enviar ` +
+        `fotos de las páginas en blanco).`,
+    ],
+  },
+  it: {
+    heading: "2. Rimborso",
+    lead: "In particolare, il denaro è dovuto e non verrà rimborsato se:",
+    memoryFull:
+      "un verbale scritto a memoria degli esercizi dell'esame e la tua opinione su cosa è andato storto nella nostra preparazione e durante l'esame",
+    memoryShort: "verbale scritto a memoria",
+    equivalent: "(o la prova equivalente)",
+    intro: {
+      allOrNothing: (goal, memoryFull) =>
+        `In un solo caso sono obbligato a rimborsare l'intero importo: mi mostri le foto della prova ` +
+        `corretta con l'obiettivo non raggiunto (**${goal}**) scattate durante la consultazione delle ` +
+        `prove. Se durante la consultazione non è consentito scattare foto, puoi inviarmi anche un'altra ` +
+        `prova che non hai superato l'esame nonché ${memoryFull}.`,
+      fourHourBonus: (goal, memoryFull) =>
+        `Rimborso 6 euro per lezione solo nel seguente caso: mi mostri le foto della prova corretta con ` +
+        `l'obiettivo non raggiunto (**${goal}**) scattate durante la consultazione delle prove. Se ` +
+        `durante la consultazione non è consentito scattare foto, puoi inviarmi anche un'altra prova che ` +
+        `non hai superato l'esame nonché ${memoryFull}.`,
+    },
+    items: (goal, memoryFull, memoryShort, equivalent) => [
+      "non ti presenti all'esame per qualsiasi motivo (malattia, ecc.);",
+      `sostieni la prova, non raggiungi il tuo obiettivo (**${goal}**) e poi non fornisci foto della ` +
+        `consultazione né ${memoryFull};`,
+      `nelle foto della prova corretta ${equivalent} non sono visibili la data, il nome, il voto o la ` +
+        `scuola/college/università, cosicché potrebbe trattarsi di un'altra prova;`,
+      `dalle foto della consultazione o dal ${memoryShort} non risulta che hai provato a risolvere gli ` +
+        `esercizi (cioè non è possibile trascinarti malato alla prova, scriverci solo il tuo nome e poi ` +
+        `inviare le foto delle pagine vuote).`,
+    ],
+  },
+};
+
+function refundBlocks(
+  lang: AppLocale,
+  packageType: ContractPackage,
+  f: ContractFields
+): ContractBlock[] {
+  const c = REFUND_CONTENT[lang];
+  return [
+    { kind: "heading", text: c.heading },
+    { kind: "para", text: c.intro[packageType](f.goal, c.memoryFull) },
+    { kind: "para", text: c.lead },
+    ...c.items(f.goal, c.memoryFull, c.memoryShort, c.equivalent).map(
+      (text): ContractBlock => ({ kind: "item", text })
+    ),
+  ];
+}
+
 const ALL_OR_NOTHING_BUILDERS: Record<AppLocale, Builder> = {
   de: (f) => {
     const fn = f.firstName.trim() || "…";
@@ -209,40 +392,7 @@ const ALL_OR_NOTHING_BUILDERS: Record<AppLocale, Builder> = {
           `der **${f.institution}** am **${f.date}** vor. Du erhältst so viele Stunden, wie du ` +
           `brauchst; 2–6 Stunden pro Woche bis zur Klausur sind eine grobe Richtlinie.`,
       },
-      { kind: "heading", text: "2. Rückzahlung" },
-      {
-        kind: "para",
-        text:
-          `Nur in einem einzigen Fall bin ich verpflichtet, das Geld zurückzuzahlen: Du zeigst mir ` +
-          `Bilder der korrigierten Prüfung mit dem nicht erreichten Ziel (**${f.goal}**) aus der ` +
-          `Einsicht.`,
-      },
-      {
-        kind: "para",
-        text: "Insbesondere ist das Geld fällig und wird nicht zurückgezahlt, wenn:",
-      },
-      {
-        kind: "item",
-        text: "du aus irgendeinem Grund (Krankheit etc.) nicht zur Prüfung antrittst;",
-      },
-      {
-        kind: "item",
-        text: `du die Prüfung schreibst, dein Ziel (**${f.goal}**) nicht erreichst und dann keine Bilder von der Einsicht liefern kannst;`,
-      },
-      {
-        kind: "item",
-        text:
-          "auf den Bildern der korrigierten Prüfung mit dem nicht erreichten Ziel das Datum, " +
-          "der Name oder die Schule/Hochschule/Universität nicht sichtbar sind, sodass es sich um " +
-          "eine andere Prüfung handeln könnte;",
-      },
-      {
-        kind: "item",
-        text:
-          "auf den Bildern der Einsicht nicht sichtbar ist, dass du versucht hast, die Aufgaben zu " +
-          "lösen (d. h. es ist nicht möglich, sich krank zur Prüfung zu schleppen, nur den Namen " +
-          "darauf zu schreiben und dann Bilder leerer Seiten zu schicken).",
-      },
+      ...refundBlocks("de", "allOrNothing", f),
       { kind: "heading", text: "3. Absagen und Nichterscheinen" },
       {
         kind: "para",
@@ -262,8 +412,8 @@ const ALL_OR_NOTHING_BUILDERS: Record<AppLocale, Builder> = {
         kind: "para",
         text:
           `Eine Stornierung von deiner Seite nach Zahlung des Geldes ist nicht möglich. Das ganze ` +
-          `Geld gibt es nur zurück, wenn Bilder der korrigierten Prüfung mit dem nicht erreichten ` +
-          `Ziel (**${f.goal}**) aus der Einsicht geliefert werden (siehe oben).`,
+          `Geld gibt es nur zurück, wenn die oben beschriebenen Nachweise für das nicht erreichte ` +
+          `Ziel (**${f.goal}**) geliefert werden (siehe oben).`,
       },
       {
         kind: "para",
@@ -322,38 +472,7 @@ const ALL_OR_NOTHING_BUILDERS: Record<AppLocale, Builder> = {
           `**${f.institution}** on **${f.date}**. You receive as many hours as you need; ` +
           `2–6 hours per week until the exam is a rough guideline.`,
       },
-      { kind: "heading", text: "2. Refund" },
-      {
-        kind: "para",
-        text:
-          `Only in one single case am I obliged to refund the money: you show me pictures of the ` +
-          `corrected exam with the goal not reached (**${f.goal}**) from the exam inspection.`,
-      },
-      {
-        kind: "para",
-        text: "In particular, the money is due and will not be refunded if:",
-      },
-      {
-        kind: "item",
-        text: "you do not sit the exam for any reason (illness, etc.);",
-      },
-      {
-        kind: "item",
-        text: `you sit the exam, do not reach your goal (**${f.goal}**) and then cannot provide pictures from the inspection;`,
-      },
-      {
-        kind: "item",
-        text:
-          "the date, the name or the school/college/university are not visible on the pictures of " +
-          "the corrected exam with the goal not reached, so that it could be a different exam;",
-      },
-      {
-        kind: "item",
-        text:
-          "the pictures from the inspection do not show that you tried to solve the tasks (that " +
-          "is, it is not possible to drag yourself to the exam while ill, only write your name on " +
-          "it and then send pictures of blank pages).",
-      },
+      ...refundBlocks("en", "allOrNothing", f),
       { kind: "heading", text: "3. Cancellations and non-appearance" },
       {
         kind: "para",
@@ -373,8 +492,8 @@ const ALL_OR_NOTHING_BUILDERS: Record<AppLocale, Builder> = {
         kind: "para",
         text:
           `Cancellation on your part after payment of the money is not possible. The full money is ` +
-          `refunded only if pictures of the corrected exam with the goal not reached (**${f.goal}**) ` +
-          `from the inspection are provided (see above).`,
+          `refunded only if the proofs described above for the goal not reached (**${f.goal}**) are ` +
+          `provided (see above).`,
       },
       {
         kind: "para",
@@ -434,40 +553,7 @@ const ALL_OR_NOTHING_BUILDERS: Record<AppLocale, Builder> = {
           `nécessaire ; 2 à 6 heures par semaine jusqu'à la copie sont une ligne directrice ` +
           `approximative.`,
       },
-      { kind: "heading", text: "2. Remboursement" },
-      {
-        kind: "para",
-        text:
-          `Dans un seul cas je suis obligé de rembourser l'argent : tu me montres les photos de la ` +
-          `copie corrigée avec l'objectif non atteint (**${f.goal}**) prises lors de la ` +
-          `consultation des copies.`,
-      },
-      {
-        kind: "para",
-        text: "En particulier, l'argent est dû et ne sera pas remboursé si :",
-      },
-      {
-        kind: "item",
-        text: "tu ne te présentes pas à l'examen pour une raison quelconque (maladie, etc.) ;",
-      },
-      {
-        kind: "item",
-        text: `tu passes la copie, tu n'atteins pas ton objectif (**${f.goal}**) et tu ne peux ensuite fournir aucune photo de la consultation ;`,
-      },
-      {
-        kind: "item",
-        text:
-          "la date, le nom ou l'école/collège/université ne sont pas visibles sur les photos de la " +
-          "copie corrigée avec l'objectif non atteint, de sorte qu'il pourrait s'agir d'une autre " +
-          "copie ;",
-      },
-      {
-        kind: "item",
-        text:
-          "il ne ressort pas des photos de la consultation que tu as essayé de résoudre les " +
-          "exercices (c'est-à-dire qu'il n'est pas possible de se traîner malade à la copie, d'y " +
-          "écrire seulement son nom et d'envoyer ensuite les photos des pages blanches).",
-      },
+      ...refundBlocks("fr", "allOrNothing", f),
       { kind: "heading", text: "3. Annulations et absences" },
       {
         kind: "para",
@@ -487,8 +573,8 @@ const ALL_OR_NOTHING_BUILDERS: Record<AppLocale, Builder> = {
         kind: "para",
         text:
           `Une annulation de ta part après le paiement du montant n'est pas possible. L'argent ` +
-          `n'est entièrement remboursé que si des photos de la copie avec l'objectif non atteint ` +
-          `(**${f.goal}**) issues de la consultation sont fournies (voir ci-dessus).`,
+          `n'est entièrement remboursé que si les preuves décrites ci-dessus pour l'objectif non ` +
+          `atteint (**${f.goal}**) sont fournies (voir ci-dessus).`,
       },
       {
         kind: "para",
@@ -548,39 +634,7 @@ const ALL_OR_NOTHING_BUILDERS: Record<AppLocale, Builder> = {
           `**${f.subject}** en **${f.institution}** el **${f.date}**. Recibes tantas horas como ` +
           `necesites; 2 a 6 horas por semana hasta el examen son una pauta aproximada.`,
       },
-      { kind: "heading", text: "2. Reembolso" },
-      {
-        kind: "para",
-        text:
-          `Solo en un único caso estoy obligado a devolver el dinero: me muestras las fotos del ` +
-          `examen corregido con el objetivo no alcanzado (**${f.goal}**) realizadas en la consulta ` +
-          `del examen.`,
-      },
-      {
-        kind: "para",
-        text: "En particular, el dinero se debe y no se devolverá si:",
-      },
-      {
-        kind: "item",
-        text: "no te presentas al examen por cualquier motivo (enfermedad, etc.);",
-      },
-      {
-        kind: "item",
-        text: `haces el examen, no alcanzas tu objetivo (**${f.goal}**) y luego no puedes aportar fotos de la consulta;`,
-      },
-      {
-        kind: "item",
-        text:
-          "en las fotos del examen corregido con el objetivo no alcanzado no se ven la fecha, el " +
-          "nombre o la escuela/colegio/universidad, de modo que podría tratarse de otro examen;",
-      },
-      {
-        kind: "item",
-        text:
-          "en las fotos de la consulta no se ve que intentaste resolver las tareas (es decir, no " +
-          "es posible arrastrarte enfermo al examen, escribir solo tu nombre y luego enviar fotos " +
-          "de las páginas en blanco).",
-      },
+      ...refundBlocks("es", "allOrNothing", f),
       { kind: "heading", text: "3. Cancelaciones e inasistencias" },
       {
         kind: "para",
@@ -600,8 +654,8 @@ const ALL_OR_NOTHING_BUILDERS: Record<AppLocale, Builder> = {
         kind: "para",
         text:
           `Una cancelación por tu parte tras el pago del dinero no es posible. El dinero solo se ` +
-          `devuelve íntegramente si se aportan fotos del examen corregido con el objetivo no ` +
-          `alcanzado (**${f.goal}**) de la consulta (véase arriba).`,
+          `devuelve íntegramente si se aportan las pruebas descritas arriba para el objetivo no ` +
+          `alcanzado (**${f.goal}**) (véase arriba).`,
       },
       {
         kind: "para",
@@ -661,40 +715,7 @@ const ALL_OR_NOTHING_BUILDERS: Record<AppLocale, Builder> = {
           `**${f.institution}** il **${f.date}**. Ricevi tutte le ore di cui hai bisogno; ` +
           `2–6 ore a settimana fino alla prova sono una linea guida approssimativa.`,
       },
-      { kind: "heading", text: "2. Rimborso" },
-      {
-        kind: "para",
-        text:
-          `In un solo caso sono obbligato a rimborsare il denaro: mi mostri le foto della prova ` +
-          `corretta con l'obiettivo non raggiunto (**${f.goal}**) scattate durante la ` +
-          `consultazione delle prove.`,
-      },
-      {
-        kind: "para",
-        text: "In particolare, il denaro è dovuto e non verrà rimborsato se:",
-      },
-      {
-        kind: "item",
-        text: "non ti presenti all'esame per qualsiasi motivo (malattia, ecc.);",
-      },
-      {
-        kind: "item",
-        text: `sostieni la prova, non raggiungi il tuo obiettivo (**${f.goal}**) e poi non puoi fornire foto della consultazione;`,
-      },
-      {
-        kind: "item",
-        text:
-          "nelle foto della prova corretta con l'obiettivo non raggiunto non sono visibili la " +
-          "data, il nome o la scuola/college/università, cosicché potrebbe trattarsi di un'altra " +
-          "prova;",
-      },
-      {
-        kind: "item",
-        text:
-          "dalle foto della consultazione non risulta che hai provato a risolvere gli esercizi " +
-          "(cioè non è possibile trascinarti malato alla prova, scriverci solo il tuo nome e poi " +
-          "inviare le foto delle pagine vuote).",
-      },
+      ...refundBlocks("it", "allOrNothing", f),
       { kind: "heading", text: "3. Disdette e assenze" },
       {
         kind: "para",
@@ -714,8 +735,8 @@ const ALL_OR_NOTHING_BUILDERS: Record<AppLocale, Builder> = {
         kind: "para",
         text:
           `Un annullamento da parte tua dopo il pagamento del denaro non è possibile. Il denaro ` +
-          `viene restituito per intero solo se vengono fornite foto della prova corretta con ` +
-          `l'obiettivo non raggiunto (**${f.goal}**) tratte dalla consultazione (vedi sopra).`,
+          `viene restituito per intero solo se vengono fornite le prove descritte sopra per ` +
+          `l'obiettivo non raggiunto (**${f.goal}**) (vedi sopra).`,
       },
       {
         kind: "para",
@@ -782,39 +803,7 @@ const FOUR_HOUR_BUILDERS: Record<AppLocale, Builder> = {
           `der **${f.institution}** am **${f.date}** vor. Erreichst du dein Ziel (**${f.goal}**) nicht, ` +
           `erstatte ich dir **6 Euro pro Stunde**, also insgesamt **24 Euro**, zurück.`,
       },
-      { kind: "heading", text: "2. Rückzahlung" },
-      {
-        kind: "para",
-        text:
-          `Ich erstatte 6 Euro pro Stunde nur in dem folgenden Fall zurück: Du zeigst mir Bilder ` +
-          `der korrigierten Prüfung mit dem nicht erreichten Ziel (**${f.goal}**) aus der Einsicht.`,
-      },
-      {
-        kind: "para",
-        text: "Insbesondere ist das Geld fällig und wird nicht zurückgezahlt, wenn:",
-      },
-      {
-        kind: "item",
-        text: "du die Prüfung aus irgendeinem Grund (Krankheit etc.) nicht schreibst;",
-      },
-      {
-        kind: "item",
-        text: `du die Prüfung schreibst, dein Ziel (**${f.goal}**) nicht erreichst und dann keine Bilder von der Einsicht liefern kannst;`,
-      },
-      {
-        kind: "item",
-        text:
-          "auf den Bildern der korrigierten Prüfung mit dem nicht erreichten Ziel das Datum, " +
-          "der Name oder die Schule/Hochschule/Universität nicht sichtbar sind, sodass es sich um " +
-          "eine andere Prüfung handeln könnte;",
-      },
-      {
-        kind: "item",
-        text:
-          "auf den Bildern der Einsicht nicht sichtbar ist, dass du versucht hast, die Aufgaben zu " +
-          "lösen (d. h. es ist nicht möglich, sich krank zur Prüfung zu schleppen, nur den Namen " +
-          "darauf zu schreiben und dann Bilder leerer Seiten zu schicken).",
-      },
+      ...refundBlocks("de", "fourHourBonus", f),
       { kind: "heading", text: "3. Absagen und Nichterscheinen" },
       {
         kind: "para",
@@ -882,38 +871,7 @@ const FOUR_HOUR_BUILDERS: Record<AppLocale, Builder> = {
           `**${f.institution}** on **${f.date}**. If you do not reach your goal (**${f.goal}**), I ` +
           `will refund **6 euros per lesson**, i.e. **24 euros** in total.`,
       },
-      { kind: "heading", text: "2. Refund" },
-      {
-        kind: "para",
-        text:
-          `I will refund 6 euros per lesson only in the following case: you show me pictures of the ` +
-          `corrected exam with the goal not reached (**${f.goal}**) from the exam inspection.`,
-      },
-      {
-        kind: "para",
-        text: "In particular, the money is due and will not be refunded if:",
-      },
-      {
-        kind: "item",
-        text: "you do not sit the exam for any reason (illness, etc.);",
-      },
-      {
-        kind: "item",
-        text: `you sit the exam, do not reach your goal (**${f.goal}**) and then cannot provide pictures from the inspection;`,
-      },
-      {
-        kind: "item",
-        text:
-          "the date, the name or the school/college/university are not visible on the pictures of " +
-          "the corrected exam with the goal not reached, so that it could be a different exam;",
-      },
-      {
-        kind: "item",
-        text:
-          "the pictures from the inspection do not show that you tried to solve the tasks (that " +
-          "is, it is not possible to drag yourself to the exam while ill, only write your name on " +
-          "it and then send pictures of blank pages).",
-      },
+      ...refundBlocks("en", "fourHourBonus", f),
       { kind: "heading", text: "3. Cancellations and non-appearance" },
       {
         kind: "para",
@@ -980,40 +938,7 @@ const FOUR_HOUR_BUILDERS: Record<AppLocale, Builder> = {
           `**${f.subject}** à **${f.institution}** le **${f.date}**. Si tu n'atteins pas ton objectif ` +
           `(**${f.goal}**), je te rembourse **6 euros par cours**, soit **24 euros** au total.`,
       },
-      { kind: "heading", text: "2. Remboursement" },
-      {
-        kind: "para",
-        text:
-          `Je ne rembourse 6 euros par cours que dans le cas suivant : tu me montres les photos de ` +
-          `la copie corrigée avec l'objectif non atteint (**${f.goal}**) prises lors de la ` +
-          `consultation des copies.`,
-      },
-      {
-        kind: "para",
-        text: "En particulier, l'argent est dû et ne sera pas remboursé si :",
-      },
-      {
-        kind: "item",
-        text: "tu ne passes pas l'examen pour une raison quelconque (maladie, etc.) ;",
-      },
-      {
-        kind: "item",
-        text: `tu passes l'examen, tu n'atteins pas ton objectif (**${f.goal}**) et tu ne peux ensuite fournir aucune photo de la consultation ;`,
-      },
-      {
-        kind: "item",
-        text:
-          "la date, le nom ou l'école/collège/université ne sont pas visibles sur les photos de la " +
-          "copie corrigée avec l'objectif non atteint, de sorte qu'il pourrait s'agir d'un autre " +
-          "examen ;",
-      },
-      {
-        kind: "item",
-        text:
-          "il ne ressort pas des photos de la consultation que tu as essayé de résoudre les " +
-          "exercices (c'est-à-dire qu'il n'est pas possible de se traîner malade à l'examen, d'y " +
-          "écrire seulement son nom et d'envoyer ensuite les photos des pages blanches).",
-      },
+      ...refundBlocks("fr", "fourHourBonus", f),
       { kind: "heading", text: "3. Annulations et absences" },
       {
         kind: "para",
@@ -1080,39 +1005,7 @@ const FOUR_HOUR_BUILDERS: Record<AppLocale, Builder> = {
           `**${f.subject}** en **${f.institution}** el **${f.date}**. Si no alcanzas tu objetivo ` +
           `(**${f.goal}**), te devolveré **6 euros por clase**, es decir, **24 euros** en total.`,
       },
-      { kind: "heading", text: "2. Reembolso" },
-      {
-        kind: "para",
-        text:
-          `Solo devolveré 6 euros por clase en el siguiente caso: me muestras las fotos del examen ` +
-          `corregido con el objetivo no alcanzado (**${f.goal}**) realizadas en la consulta del ` +
-          `examen.`,
-      },
-      {
-        kind: "para",
-        text: "En particular, el dinero se debe y no se devolverá si:",
-      },
-      {
-        kind: "item",
-        text: "no te presentas al examen por cualquier motivo (enfermedad, etc.);",
-      },
-      {
-        kind: "item",
-        text: `haces el examen, no alcanzas tu objetivo (**${f.goal}**) y luego no puedes aportar fotos de la consulta;`,
-      },
-      {
-        kind: "item",
-        text:
-          "en las fotos del examen corregido con el objetivo no alcanzado no se ven la fecha, el " +
-          "nombre o la escuela/colegio/universidad, de modo que podría tratarse de otro examen;",
-      },
-      {
-        kind: "item",
-        text:
-          "en las fotos de la consulta no se ve que intentaste resolver las tareas (es decir, no " +
-          "es posible arrastrarte enfermo al examen, escribir solo tu nombre y luego enviar fotos " +
-          "de las páginas en blanco).",
-      },
+      ...refundBlocks("es", "fourHourBonus", f),
       { kind: "heading", text: "3. Cancelaciones e inasistencias" },
       {
         kind: "para",
@@ -1179,40 +1072,7 @@ const FOUR_HOUR_BUILDERS: Record<AppLocale, Builder> = {
           `presso **${f.institution}** il **${f.date}**. Se non raggiungi il tuo obiettivo ` +
           `(**${f.goal}**), ti rimborso **6 euro per lezione**, cioè **24 euro** in totale.`,
       },
-      { kind: "heading", text: "2. Rimborso" },
-      {
-        kind: "para",
-        text:
-          `Rimborso 6 euro per lezione solo nel seguente caso: mi mostri le foto della prova ` +
-          `corretta con l'obiettivo non raggiunto (**${f.goal}**) scattate durante la ` +
-          `consultazione delle prove.`,
-      },
-      {
-        kind: "para",
-        text: "In particolare, il denaro è dovuto e non verrà rimborsato se:",
-      },
-      {
-        kind: "item",
-        text: "non sostieni la prova per qualsiasi motivo (malattia, ecc.);",
-      },
-      {
-        kind: "item",
-        text: `sostieni la prova, non raggiungi il tuo obiettivo (**${f.goal}**) e poi non puoi fornire foto della consultazione;`,
-      },
-      {
-        kind: "item",
-        text:
-          "nelle foto della prova corretta con l'obiettivo non raggiunto non sono visibili la " +
-          "data, il nome o la scuola/college/università, cosicché potrebbe trattarsi di un'altra " +
-          "prova;",
-      },
-      {
-        kind: "item",
-        text:
-          "dalle foto della consultazione non risulta che hai provato a risolvere gli esercizi " +
-          "(cioè non è possibile trascinarti malato alla prova, scriverci solo il tuo nome e poi " +
-          "inviare le foto delle pagine vuote).",
-      },
+      ...refundBlocks("it", "fourHourBonus", f),
       { kind: "heading", text: "3. Disdette e assenze" },
       {
         kind: "para",

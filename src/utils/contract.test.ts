@@ -267,6 +267,44 @@ describe("4-Stunden-Lernpaket mit Bonus", () => {
   });
 });
 
+describe("Refund section with alternative proof", () => {
+  const proofTerms = {
+    de: ["Gedächtnisprotokoll", "die Note", "gleichwertigen Nachweis"],
+    en: ["written record from memory", "the grade", "equivalent proof"],
+    fr: ["rédigé de mémoire", "la note", "preuve équivalente"],
+    es: ["informe escrito de memoria", "la nota", "prueba equivalente"],
+    it: ["verbale scritto a memoria", "il voto", "prova equivalente"],
+  } as const;
+
+  const introTerms = {
+    de: { allOrNothing: "das ganze Geld", fourHourBonus: "6 Euro pro Stunde" },
+    en: { allOrNothing: "whole amount", fourHourBonus: "6 euros per lesson" },
+    fr: { allOrNothing: "totalité du montant", fourHourBonus: "6 euros par cours" },
+    es: { allOrNothing: "totalidad del importe", fourHourBonus: "6 euros por clase" },
+    it: { allOrNothing: "intero importo", fourHourBonus: "6 euro per lezione" },
+  } as const;
+
+  it("uses the new proof rules for both packages in all languages", () => {
+    for (const packageType of ["allOrNothing", "fourHourBonus"] as const) {
+      for (const lang of ["de", "en", "fr", "es", "it"] as const) {
+        const fields =
+          packageType === "fourHourBonus"
+            ? { ...dummyFields(), price: computeFourHourPrice().price }
+            : dummyFields();
+        const text = buildContract(lang, fields, packageType)
+          .map((b) => b.text)
+          .join("\n");
+        for (const term of proofTerms[lang]) {
+          expect(text, `${lang}/${packageType}: ${term}`).toContain(term);
+        }
+        expect(text, `${lang}/${packageType}: intro`).toContain(
+          introTerms[lang][packageType]
+        );
+      }
+    }
+  });
+});
+
 describe("downloadBlob: Oeffnen & stilles Speichern ohne Dialog", () => {
   const createObjectURL = vi.fn(() => "blob:fake-url");
   const revokeObjectURL = vi.fn();
