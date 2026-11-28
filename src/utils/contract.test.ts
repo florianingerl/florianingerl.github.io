@@ -284,6 +284,14 @@ describe("Refund section with alternative proof", () => {
     it: { allOrNothing: "intero importo", fourHourBonus: "6 euro per lezione" },
   } as const;
 
+  const deadlineTerms = {
+    de: "innerhalb eines Monats (30 Tage) nach der Einsicht",
+    en: "within one month (30 days) after the inspection took place",
+    fr: "dans un délai d'un mois (30 jours) après la consultation des copies",
+    es: "en el plazo de un mes (30 días) después de la consulta del examen",
+    it: "entro un mese (30 giorni) dalla consultazione delle prove",
+  } as const;
+
   it("uses the new proof rules for both packages in all languages", () => {
     for (const packageType of ["allOrNothing", "fourHourBonus"] as const) {
       for (const lang of ["de", "en", "fr", "es", "it"] as const) {
@@ -291,15 +299,25 @@ describe("Refund section with alternative proof", () => {
           packageType === "fourHourBonus"
             ? { ...dummyFields(), price: computeFourHourPrice().price }
             : dummyFields();
-        const text = buildContract(lang, fields, packageType)
-          .map((b) => b.text)
-          .join("\n");
+        const blocks = buildContract(lang, fields, packageType);
+        const text = blocks.map((b) => b.text).join("\n");
         for (const term of proofTerms[lang]) {
           expect(text, `${lang}/${packageType}: ${term}`).toContain(term);
         }
         expect(text, `${lang}/${packageType}: intro`).toContain(
           introTerms[lang][packageType]
         );
+        expect(text, `${lang}/${packageType}: deadline`).toContain(
+          deadlineTerms[lang]
+        );
+        expect(
+          text.split(deadlineTerms[lang]).length - 1,
+          `${lang}/${packageType}: deadline occurrences`
+        ).toBe(2);
+        expect(
+          blocks.filter((b) => b.kind === "item"),
+          `${lang}/${packageType}: refund items`
+        ).toHaveLength(5);
       }
     }
   });

@@ -193,9 +193,11 @@ interface RefundContent {
   memoryFull: string;
   memoryShort: string;
   equivalent: string;
+  deadline: string;
+  deadlineItem: (memoryShort: string) => string;
   intro: {
-    allOrNothing: (goal: string, memoryFull: string) => string;
-    fourHourBonus: (goal: string, memoryFull: string) => string;
+    allOrNothing: (goal: string, memoryFull: string, deadline: string) => string;
+    fourHourBonus: (goal: string, memoryFull: string, deadline: string) => string;
   };
   items: (goal: string, memoryFull: string, memoryShort: string, equivalent: string) => string[];
 }
@@ -208,15 +210,18 @@ const REFUND_CONTENT: Record<AppLocale, RefundContent> = {
       "ein Gedächtnisprotokoll der Prüfungsaufgaben und deine Einschätzung, was bei der Vorbereitung und in der Prüfung schiefgelaufen ist",
     memoryShort: "Gedächtnisprotokoll",
     equivalent: "oder auf dem gleichwertigen Nachweis",
+    deadline: " innerhalb eines Monats (30 Tage) nach der Einsicht",
+    deadlineItem: (memoryShort) =>
+      `du lieferst die Bilder von der Einsicht oder dein ${memoryShort} nicht innerhalb eines Monats (30 Tage) nach der Einsicht;`,
     intro: {
-      allOrNothing: (goal, memoryFull) =>
+      allOrNothing: (goal, memoryFull, deadline) =>
         `Nur in einem einzigen Fall bin ich verpflichtet, dir das ganze Geld zurückzuzahlen: Du zeigst mir ` +
-        `Bilder der korrigierten Prüfung mit dem nicht erreichten Ziel (**${goal}**) aus der Einsicht. ` +
+        `Bilder der korrigierten Prüfung mit dem nicht erreichten Ziel (**${goal}**) aus der Einsicht${deadline}. ` +
         `Falls in der Einsicht keine Fotografien erlaubt sind, kannst du mir auch einen anderen Nachweis, ` +
         `dass du nicht bestanden hast, sowie ${memoryFull} schicken.`,
-      fourHourBonus: (goal, memoryFull) =>
+      fourHourBonus: (goal, memoryFull, deadline) =>
         `Ich erstatte dir 6 Euro pro Stunde nur in dem folgenden Fall zurück: Du zeigst mir Bilder der ` +
-        `korrigierten Prüfung mit dem nicht erreichten Ziel (**${goal}**) aus der Einsicht. Falls in der ` +
+        `korrigierten Prüfung mit dem nicht erreichten Ziel (**${goal}**) aus der Einsicht${deadline}. Falls in der ` +
         `Einsicht keine Fotografien erlaubt sind, kannst du mir auch einen anderen Nachweis, dass du ` +
         `nicht bestanden hast, sowie ${memoryFull} schicken.`,
     },
@@ -239,15 +244,18 @@ const REFUND_CONTENT: Record<AppLocale, RefundContent> = {
       "a written record from memory of the exam questions and your view of what went wrong in our preparation and during the exam",
     memoryShort: "written record from memory",
     equivalent: "(or the equivalent proof)",
+    deadline: " within one month (30 days) after the inspection took place",
+    deadlineItem: (memoryShort) =>
+      `you don't provide the pictures from the inspection or your ${memoryShort} within one month (30 days) after the inspection took place;`,
     intro: {
-      allOrNothing: (goal, memoryFull) =>
+      allOrNothing: (goal, memoryFull, deadline) =>
         `Only in one single case am I obliged to refund the whole amount: you show me pictures of the ` +
-        `corrected exam with the goal not reached (**${goal}**) from the exam inspection. Should taking ` +
+        `corrected exam with the goal not reached (**${goal}**) from the exam inspection${deadline}. Should taking ` +
         `pictures in the inspection not be allowed, you can also send me another proof that you didn't ` +
         `pass and ${memoryFull}.`,
-      fourHourBonus: (goal, memoryFull) =>
+      fourHourBonus: (goal, memoryFull, deadline) =>
         `I will refund 6 euros per lesson only in the following case: you show me pictures of the ` +
-        `corrected exam with the goal not reached (**${goal}**) from the exam inspection. Should taking ` +
+        `corrected exam with the goal not reached (**${goal}**) from the exam inspection${deadline}. Should taking ` +
         `pictures in the inspection not be allowed, you can also send me another proof that you didn't ` +
         `pass and ${memoryFull}.`,
     },
@@ -269,16 +277,19 @@ const REFUND_CONTENT: Record<AppLocale, RefundContent> = {
       "un compte rendu des exercices de l'examen rédigé de mémoire et ton avis sur ce qui a mal tourné dans notre préparation et pendant l'examen",
     memoryShort: "ton compte rendu rédigé de mémoire",
     equivalent: "(ou la preuve équivalente)",
+    deadline: " dans un délai d'un mois (30 jours) après la consultation des copies",
+    deadlineItem: (memoryShort) =>
+      `tu ne fournis pas les photos de la consultation ou ${memoryShort} dans un délai d'un mois (30 jours) après la consultation des copies ;`,
     intro: {
-      allOrNothing: (goal, memoryFull) =>
+      allOrNothing: (goal, memoryFull, deadline) =>
         `Dans un seul cas je suis obligé de rembourser la totalité du montant : tu me montres les photos ` +
         `de la copie corrigée avec l'objectif non atteint (**${goal}**) prises lors de la consultation ` +
-        `des copies. Si la prise de photos n'est pas autorisée lors de la consultation, tu peux aussi ` +
+        `des copies${deadline}. Si la prise de photos n'est pas autorisée lors de la consultation, tu peux aussi ` +
         `m'envoyer une autre preuve que tu n'as pas réussi ainsi que ${memoryFull}.`,
-      fourHourBonus: (goal, memoryFull) =>
+      fourHourBonus: (goal, memoryFull, deadline) =>
         `Je ne rembourse 6 euros par cours que dans le cas suivant : tu me montres les photos de la ` +
         `copie corrigée avec l'objectif non atteint (**${goal}**) prises lors de la consultation des ` +
-        `copies. Si la prise de photos n'est pas autorisée lors de la consultation, tu peux aussi ` +
+        `copies${deadline}. Si la prise de photos n'est pas autorisée lors de la consultation, tu peux aussi ` +
         `m'envoyer une autre preuve que tu n'as pas réussi ainsi que ${memoryFull}.`,
     },
     items: (goal, memoryFull, memoryShort, equivalent) => [
@@ -299,15 +310,18 @@ const REFUND_CONTENT: Record<AppLocale, RefundContent> = {
       "un informe escrito de memoria sobre los ejercicios del examen y tu opinión sobre lo que salió mal en nuestra preparación y durante el examen",
     memoryShort: "tu informe escrito de memoria",
     equivalent: "(o la prueba equivalente)",
+    deadline: " en el plazo de un mes (30 días) después de la consulta del examen",
+    deadlineItem: (memoryShort) =>
+      `no aportas las fotos de la consulta ni ${memoryShort} en el plazo de un mes (30 días) después de la consulta del examen;`,
     intro: {
-      allOrNothing: (goal, memoryFull) =>
+      allOrNothing: (goal, memoryFull, deadline) =>
         `Solo en un único caso estoy obligado a devolver la totalidad del importe: me muestras las fotos ` +
         `del examen corregido con el objetivo no alcanzado (**${goal}**) realizadas en la consulta del ` +
-        `examen. Si no se permite hacer fotos en la consulta, también puedes enviarme otra prueba de que ` +
+        `examen${deadline}. Si no se permite hacer fotos en la consulta, también puedes enviarme otra prueba de que ` +
         `no aprobaste y ${memoryFull}.`,
-      fourHourBonus: (goal, memoryFull) =>
+      fourHourBonus: (goal, memoryFull, deadline) =>
         `Solo devolveré 6 euros por clase en el siguiente caso: me muestras las fotos del examen ` +
-        `corregido con el objetivo no alcanzado (**${goal}**) realizadas en la consulta del examen. Si ` +
+        `corregido con el objetivo no alcanzado (**${goal}**) realizadas en la consulta del examen${deadline}. Si ` +
         `no se permite hacer fotos en la consulta, también puedes enviarme otra prueba de que no ` +
         `aprobaste y ${memoryFull}.`,
     },
@@ -329,15 +343,18 @@ const REFUND_CONTENT: Record<AppLocale, RefundContent> = {
       "un verbale scritto a memoria degli esercizi dell'esame e la tua opinione su cosa è andato storto nella nostra preparazione e durante l'esame",
     memoryShort: "verbale scritto a memoria",
     equivalent: "(o la prova equivalente)",
+    deadline: " entro un mese (30 giorni) dalla consultazione delle prove",
+    deadlineItem: (memoryShort) =>
+      `non fornisci le foto della consultazione né il tuo ${memoryShort} entro un mese (30 giorni) dalla consultazione delle prove;`,
     intro: {
-      allOrNothing: (goal, memoryFull) =>
+      allOrNothing: (goal, memoryFull, deadline) =>
         `In un solo caso sono obbligato a rimborsare l'intero importo: mi mostri le foto della prova ` +
         `corretta con l'obiettivo non raggiunto (**${goal}**) scattate durante la consultazione delle ` +
-        `prove. Se durante la consultazione non è consentito scattare foto, puoi inviarmi anche un'altra ` +
+        `prove${deadline}. Se durante la consultazione non è consentito scattare foto, puoi inviarmi anche un'altra ` +
         `prova che non hai superato l'esame nonché ${memoryFull}.`,
-      fourHourBonus: (goal, memoryFull) =>
+      fourHourBonus: (goal, memoryFull, deadline) =>
         `Rimborso 6 euro per lezione solo nel seguente caso: mi mostri le foto della prova corretta con ` +
-        `l'obiettivo non raggiunto (**${goal}**) scattate durante la consultazione delle prove. Se ` +
+        `l'obiettivo non raggiunto (**${goal}**) scattate durante la consultazione delle prove${deadline}. Se ` +
         `durante la consultazione non è consentito scattare foto, puoi inviarmi anche un'altra prova che ` +
         `non hai superato l'esame nonché ${memoryFull}.`,
     },
@@ -362,11 +379,12 @@ function refundBlocks(
   const c = REFUND_CONTENT[lang];
   return [
     { kind: "heading", text: c.heading },
-    { kind: "para", text: c.intro[packageType](f.goal, c.memoryFull) },
+    { kind: "para", text: c.intro[packageType](f.goal, c.memoryFull, c.deadline) },
     { kind: "para", text: c.lead },
     ...c.items(f.goal, c.memoryFull, c.memoryShort, c.equivalent).map(
       (text): ContractBlock => ({ kind: "item", text })
     ),
+    { kind: "item", text: c.deadlineItem(c.memoryShort) },
   ];
 }
 
