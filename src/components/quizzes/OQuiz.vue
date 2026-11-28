@@ -131,7 +131,7 @@
         </div>
         <div 
         class="quiz-tutorial"
-        v-html="currentTutorial"
+        v-html="renderRichText(currentTutorial ?? '')"
       ></div>
     </div> <!-- End of div tab=="tutorial"-->
       
@@ -269,6 +269,7 @@ import {
 } from "@/utils/school";
 import { findSubtreeIds } from "@/utils/topicTree";
 import { isExerciseType } from "@/utils/exerciseTypes";
+import { renderRichText } from "@/utils/richText";
 import type { Exercise, Lang, Quiz, QuizName, School, Topic } from "@/types/quiz";
 
 // "quiz" ist der Name eines Website-Quizzes (z.B. "deutsch"). Buch-Quizzes

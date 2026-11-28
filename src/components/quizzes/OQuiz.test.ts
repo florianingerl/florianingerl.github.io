@@ -282,6 +282,66 @@ describe("OQuiz: Mathematik-Quiz laedt Thema 'Gruppen' und Aufgaben", () => {
   });
 });
 
+describe("OQuiz: Tutorial mit KaTeX-Formeln", () => {
+  const MATHE: QuizName = "mathematics";
+  const TUTORIAL =
+    '<h2>Demostración por inducción — Ejemplo 2</h2>' +
+    '<p>Se demuestra para todo $n \\in \\mathbb{N}$:</p>' +
+    '<p>$$\\sum_{k=1}^{n} (2k - 1) 3^k = (n - 1) 3^{n+1} + 3$$</p>';
+
+  beforeEach(() => {
+    server.use(
+      http.get(`${API_URL}/api/quiz`, () =>
+        HttpResponse.json([
+          { _id: "qm", website: "web", subject: MATHE, name: MATHE },
+        ]),
+      ),
+      http.get(`${API_URL}/api/topic/:quiz`, () => HttpResponse.json([])),
+      http.get(`${API_URL}/api/exercise`, () =>
+        HttpResponse.json<Exercise[]>([
+          {
+            _id: "em1",
+            quiz: "qm",
+            subject: MATHE,
+            topic: {
+              _id: "tm",
+              subject: MATHE,
+              title: "Demostración por inducción — Ejemplo 2",
+              tutorial: TUTORIAL,
+            },
+            type: "multipleChoice",
+            imageUrl: "",
+            questionOrInstruction: "Welche Formel ist richtig?",
+            options: [{ option: "$1$", correct: true }],
+          },
+        ]),
+      ),
+    );
+  });
+
+  it("rendert HTML und Formeln des Tutorials", async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const wrapper = mount(OQuiz, {
+      props: { quiz: MATHE, lg: "de" },
+      global: { plugins: [pinia, i18n] },
+    });
+    await flushPromises();
+
+    const tutorialTab = wrapper
+      .findAll('button[role="tab"]')
+      .find((button) => button.text() === "Tutorial");
+    expect(tutorialTab).toBeTruthy();
+    await tutorialTab!.trigger("click");
+    await flushPromises();
+
+    const tutorial = wrapper.get(".quiz-tutorial");
+    expect(tutorial.get("h2").text()).toContain("Demostración por inducción");
+    expect(tutorial.findAll(".katex").length).toBeGreaterThan(0);
+    expect(tutorial.text()).not.toContain("$");
+  });
+});
+
 // Das Web-Programming-Quiz (Fach "webprogramming") laedt das Thema
 // "TypeScript - destructuring expressions" und die Multiple-Choice-Aufgaben,
 // die auf dem Medium-Artikel ueber ES6-Destructuring beruhen.
