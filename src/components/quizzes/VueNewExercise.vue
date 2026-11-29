@@ -82,8 +82,23 @@
               :class="{ active: selectedIndex === idx }"
               style="cursor: pointer;"
               @click="selectOption(idx)"
+              @dblclick="startOptionEdit(idx)"
             >
-              {{ o }}<span v-if="idx === 0"> ✓ (richtige Antwort)</span>
+              <input
+                v-if="editingOptionIndex === idx"
+                :ref="(el) => setOptionInput(el, idx)"
+                class="form-control form-control-sm"
+                type="text"
+                :value="o"
+                :placeholder="`Option ${idx + 1}`"
+                @input="updateOption(idx, $event)"
+                @click.stop
+                @dblclick.stop
+                @keydown.enter.prevent="finishOptionEdit"
+                @blur="finishOptionEdit"
+              />
+              <span v-else>{{ o }}</span>
+              <span v-if="idx === 0"> ✓ (richtige Antwort)</span>
             </li>
           </ul>
           <div style="display:flex; flex-direction: column; gap: 2px; justify-content: flex-start;">
@@ -99,7 +114,7 @@
             <label class="form-label">New option (die erste ist die richtige):</label>
             <input v-model="newOption" type="text" class="form-control" />
             <button type="button" @click="addOption">Add</button>
-            <button type="button" @click="allOptions = []">Clear</button>
+            <button type="button" @click="clearOptions">Clear</button>
           </div>
         </div>
 
@@ -274,7 +289,7 @@
 import Splitter from 'primevue/splitter'
 import SplitterPanel from 'primevue/splitterpanel'
 
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import OImageChooserAndDisplayer from '@/components/organisms/OImageChooserAndDisplayer.vue'
 import OTopicChooserAndCreator from '@/components/organisms/OTopicChooserAndCreator.vue'
 import OSchoolChooserAndCreator from '@/components/organisms/OSchoolChooserAndCreator.vue'
@@ -357,6 +372,8 @@ const exercise = ref<Exercise>({
 const newOption = ref('')
 const allOptions = ref<string[]>([])
 const selectedIndex = ref<number | null>(null)
+const editingOptionIndex = ref<number | null>(null)
+const optionInputs = ref<(HTMLInputElement | null)[]>([])
 // Der Satz einer word-order-Aufgabe.
 const wordOrderSentence = ref('')
 const correctOrderSentences = ref<string[]>(['', ''])
@@ -395,11 +412,36 @@ function onTopicCreated(topic: Topic): void {
 }
 
 function selectOption(idx: number): void {
-  if (selectedIndex.value === idx) {
-    selectedIndex.value = null
-    return
-  }
   selectedIndex.value = idx
+}
+
+function setOptionInput(el: unknown, idx: number): void {
+  optionInputs.value[idx] = el instanceof HTMLInputElement ? el : null
+}
+
+function updateOption(idx: number, event: Event): void {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement)) return
+  allOptions.value[idx] = input.value
+}
+
+async function startOptionEdit(idx: number): Promise<void> {
+  selectOption(idx)
+  editingOptionIndex.value = idx
+  await nextTick()
+  const input = optionInputs.value[idx]
+  input?.focus()
+  input?.select()
+}
+
+function finishOptionEdit(): void {
+  editingOptionIndex.value = null
+}
+
+function clearOptions(): void {
+  allOptions.value = []
+  selectedIndex.value = null
+  editingOptionIndex.value = null
 }
 
 function moveUp(): void {
@@ -556,6 +598,7 @@ onMounted(async () => {
   }
   allOptions.value = (props.questionOfQuiz.options ?? []).map((o) => o.option)
   selectedIndex.value = null
+  editingOptionIndex.value = null
   if (props.questionOfQuiz.sentences?.length) {
     sentences.value = props.questionOfQuiz.sentences.map((s) => ({ ...s }))
   }

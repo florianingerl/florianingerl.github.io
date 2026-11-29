@@ -28,6 +28,14 @@ async function mountForm() {
   return wrapper;
 }
 
+function optionenDerListe(wrapper: ReturnType<typeof mount>): string[] {
+  return wrapper.findAll("li.list-group-item").map((eintrag) => {
+    const input = eintrag.find("input[type='text']");
+    if (input.exists()) return (input.element as HTMLInputElement).value;
+    return eintrag.text().replace("✓ (richtige Antwort)", "").trim();
+  });
+}
+
 describe("VueNewExercise: benutzerdefiniertes Bild", () => {
   it("zeigt den Bildwaehler und uebernimmt eine gemeldete Bildadresse", async () => {
     const wrapper = await mountForm();
@@ -188,7 +196,7 @@ describe("VueNewExercise: multiple choice anlegen", () => {
       .find((b) => b.find("i.bi-arrow-up").exists())!;
     await upButton.trigger("click");
 
-    expect(wrapper.findAll("li.list-group-item")[0].text()).toContain("Maus");
+    expect(optionenDerListe(wrapper)[0]).toBe("Maus");
 
     await wrapper.find("form").trigger("submit");
 
@@ -202,19 +210,20 @@ describe("VueNewExercise: multiple choice anlegen", () => {
 });
 
 describe("VueNewExercise: Multiple-Choice-Aufgabe bearbeiten", () => {
-  it("zeigt die Optionen in der Reihenfolge aus der Datenbank", async () => {
-    const vorlage: Exercise = {
-      _id: "mc1",
-      quiz: "english",
-      type: "multipleChoice",
-      questionOrInstruction: "Choose the right word",
-      imageUrl: "",
-      options: [
-        { option: "A", correct: true },
-        { option: "B", correct: false },
-        { option: "C", correct: false },
-      ],
-    };
+  const vorlage: Exercise = {
+    _id: "mc1",
+    quiz: "english",
+    type: "multipleChoice",
+    questionOrInstruction: "Choose the right word",
+    imageUrl: "",
+    options: [
+      { option: "A", correct: true },
+      { option: "B", correct: false },
+      { option: "C", correct: false },
+    ],
+  };
+
+  async function mountEditForm() {
     const wrapper = mount(VueNewExercise, {
       props: {
         quiz: "english",
@@ -225,13 +234,53 @@ describe("VueNewExercise: Multiple-Choice-Aufgabe bearbeiten", () => {
       global: { renderStubDefaultSlot: true },
     });
     await flushPromises();
+    return wrapper;
+  }
 
-    const texte = wrapper
-      .findAll("li.list-group-item")
-      .map((li) => li.text());
-    expect(texte[0]).toContain("A");
-    expect(texte[1]).toContain("B");
-    expect(texte[2]).toContain("C");
+  it("zeigt die Optionen in der Reihenfolge aus der Datenbank", async () => {
+    const wrapper = await mountEditForm();
+
+    expect(optionenDerListe(wrapper)).toEqual(["A", "B", "C"]);
+  });
+
+  it("selectiert eine Option per Einzelklick, ohne den Editor zu oeffnen", async () => {
+    const wrapper = await mountEditForm();
+    const eintraege = wrapper.findAll("li.list-group-item");
+
+    await eintraege[1].trigger("click");
+
+    expect(wrapper.findAll("li.list-group-item")[1].classes()).toContain("active");
+    expect(wrapper.findAll("li.list-group-item")[1].find("input").exists()).toBe(false);
+  });
+
+  it("macht eine Option per Doppelklick editierbar", async () => {
+    const wrapper = await mountEditForm();
+    const eintraege = wrapper.findAll("li.list-group-item");
+
+    await eintraege[1].trigger("dblclick");
+    await flushPromises();
+
+    const inputs = wrapper.findAll("li.list-group-item input[type='text']");
+    expect(inputs).toHaveLength(1);
+    expect((inputs[0].element as HTMLInputElement).value).toBe("B");
+    expect(wrapper.findAll("li.list-group-item")[1].classes()).toContain("active");
+  });
+
+  it("speichert den bearbeiteten Optionstext und behaelt die richtige Antwort", async () => {
+    const wrapper = await mountEditForm();
+
+    await wrapper.findAll("li.list-group-item")[0].trigger("dblclick");
+    await flushPromises();
+    await wrapper.findAll("li.list-group-item input[type='text']")[0].setValue("A edited");
+    await wrapper.find("form").trigger("submit");
+
+    const emitted = wrapper.emitted("new-exercise-created");
+    expect(emitted).toBeTruthy();
+    expect((emitted![0][0] as Exercise).options).toEqual([
+      { option: "A edited", correct: true },
+      { option: "B", correct: false },
+      { option: "C", correct: false },
+    ]);
   });
 });
 

@@ -83,7 +83,7 @@ describe("VueCorrectOrder: Saetze uebernehmen und verschieben", () => {
 });
 
 describe("VueCorrectOrder: Pruefen, Loesung und Retry", () => {
-  it("markiert die richtige Reihenfolge als richtig", async () => {
+  it("zeigt nach dem Pruefen die richtige Reihenfolge und gruene Saetze", async () => {
     const { wrapper, ex } = await mountCorrectOrder();
 
     for (const satz of saetze) {
@@ -95,9 +95,23 @@ describe("VueCorrectOrder: Pruefen, Loesung und Retry", () => {
 
     expect(ex.correctlyAnswered).toBe(true);
     expect(wrapper.emitted("answered-event")).toBeTruthy();
+    expect(wrapper.find("#correct-order-available").exists()).toBe(false);
+    expect(textDerListe(wrapper, "#correct-order-answer li")).toEqual(saetze);
+    expect(textDerListe(wrapper, "#correct-order-solution li")).toEqual(saetze);
+    const antwortEintraege = wrapper.findAll("#correct-order-answer li");
+    expect(
+      antwortEintraege.every((eintrag) =>
+        eintrag.classes().includes("list-group-item-success"),
+      ),
+    ).toBe(true);
+    expect(
+      antwortEintraege.some((eintrag) =>
+        eintrag.classes().includes("list-group-item-danger"),
+      ),
+    ).toBe(false);
   });
 
-  it("markiert eine falsche Reihenfolge als falsch", async () => {
+  it("faerbt nach dem Pruefen richtige Positionen gruen und falsche rot", async () => {
     const { wrapper, ex } = await mountCorrectOrder();
     await alleSaetzeUebernehmen(wrapper);
 
@@ -109,17 +123,23 @@ describe("VueCorrectOrder: Pruefen, Loesung und Retry", () => {
     await wrapper.get('button[title="Validate"]').trigger("click");
 
     expect(ex.correctlyAnswered).toBe(false);
+    expect(wrapper.find("#correct-order-available").exists()).toBe(false);
+    expect(textDerListe(wrapper, "#correct-order-solution li")).toEqual(saetze);
+    const antwortEintraege = wrapper.findAll("#correct-order-answer li");
+    expect(antwortEintraege[0].classes()).toContain("list-group-item-success");
+    expect(antwortEintraege[1].classes()).toContain("list-group-item-danger");
+    expect(antwortEintraege[2].classes()).toContain("list-group-item-danger");
   });
 
-  it("zeigt die gespeicherte Loesung und sperrt die Verschiebung", async () => {
+  it("zeigt nach 'Show me the solution' nur die richtige Reihenfolge", async () => {
     const { wrapper, ex } = await mountCorrectOrder();
 
     await wrapper.get('button[title="Show me the solution"]').trigger("click");
 
-    expect(textDerListe(wrapper, "#correct-order-answer li")).toEqual(saetze);
-    expect(textDerListe(wrapper, "#correct-order-available li")).toEqual([]);
+    expect(textDerListe(wrapper, "#correct-order-solution li")).toEqual(saetze);
+    expect(wrapper.find("#correct-order-available").exists()).toBe(false);
+    expect(wrapper.find("#correct-order-answer").exists()).toBe(false);
     expect(ex.correctlyAnswered).toBe(false);
-    expect((wrapper.get("#correct-order-up").element as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("mischt die Saetze beim Retry neu und setzt die Antwort zurueck", async () => {
@@ -131,6 +151,7 @@ describe("VueCorrectOrder: Pruefen, Loesung und Retry", () => {
 
     expect(ex.correctlyAnswered).toBeUndefined();
     expect(textDerListe(wrapper, "#correct-order-answer li")).toEqual([]);
+    expect(wrapper.find("#correct-order-solution").exists()).toBe(false);
     expect(textDerListe(wrapper, "#correct-order-available li").sort()).toEqual(
       [...saetze].sort(),
     );

@@ -2,7 +2,7 @@
   <div>
     <p v-html="renderRichText(exercise.questionOrInstruction ?? '')"></p>
     <div class="row g-2">
-      <div class="col-md-6">
+      <div v-if="ansicht === 'editing'" class="col-md-6">
         <p>Available sentences:</p>
         <ul id="correct-order-available" class="list-group">
           <li
@@ -16,7 +16,7 @@
           </li>
         </ul>
       </div>
-      <div class="col-md-6">
+      <div v-if="ansicht !== 'solution'" class="col-md-6">
         <p>Your order:</p>
         <div class="d-flex align-items-start gap-2">
           <ul id="correct-order-answer" class="list-group flex-grow-1">
@@ -24,14 +24,18 @@
               v-for="(sentence, idx) in antwort"
               :key="`answer-${idx}`"
               class="list-group-item"
-              :class="{ active: selectedAnswerIndex === idx }"
-              style="cursor: pointer;"
+              :class="{
+                active: ansicht === 'editing' && selectedAnswerIndex === idx,
+                'list-group-item-success': ansicht === 'validated' && bewertung[idx],
+                'list-group-item-danger': ansicht === 'validated' && !bewertung[idx],
+              }"
+              :style="ansicht === 'editing' ? 'cursor: pointer;' : ''"
               @click="selectAnswer(idx)"
             >
               {{ sentence }}
             </li>
           </ul>
-          <div class="d-flex flex-column gap-2">
+          <div v-if="ansicht === 'editing'" class="d-flex flex-column gap-2">
             <button
               id="correct-order-up"
               type="button"
@@ -52,6 +56,18 @@
             </button>
           </div>
         </div>
+      </div>
+      <div v-if="ansicht !== 'editing'" :class="ansicht === 'solution' ? 'col-12' : 'col-md-6'">
+        <p>Correct order:</p>
+        <ul id="correct-order-solution" class="list-group">
+          <li
+            v-for="(sentence, idx) in loesung"
+            :key="`solution-${idx}`"
+            class="list-group-item"
+          >
+            {{ sentence }}
+          </li>
+        </ul>
       </div>
     </div>
     <MExerciseFeedback
@@ -79,10 +95,16 @@ const emit = defineEmits<{ (e: "answered-event"): void }>();
 const verfuegbar = ref<string[]>([]);
 const antwort = ref<string[]>([]);
 const selectedAnswerIndex = ref<number | null>(null);
+const ansicht = ref<"editing" | "validated" | "solution">("editing");
 
 const loesung = computed(() => props.exercise.correctOrderSentences ?? []);
 const beantwortet = computed(
   () => props.exercise.correctlyAnswered !== undefined,
+);
+const bewertung = computed(() =>
+  antwort.value.map(
+    (satz, idx) => normalisieren(satz) === normalisieren(loesung.value[idx] ?? ""),
+  ),
 );
 
 function mischen(arr: string[]): string[] {
@@ -111,10 +133,12 @@ function init(): void {
   verfuegbar.value = gemischt;
   antwort.value = [];
   selectedAnswerIndex.value = null;
+  ansicht.value =
+    props.exercise.correctlyAnswered === undefined ? "editing" : "solution";
 }
 
 function appendSentence(idx: number): void {
-  if (beantwortet.value) return;
+  if (beantwortet.value || ansicht.value !== "editing") return;
   const [satz] = verfuegbar.value.splice(idx, 1);
   if (satz === undefined) return;
   antwort.value.push(satz);
@@ -122,12 +146,17 @@ function appendSentence(idx: number): void {
 }
 
 function selectAnswer(idx: number): void {
-  if (beantwortet.value) return;
+  if (beantwortet.value || ansicht.value !== "editing") return;
   selectedAnswerIndex.value = selectedAnswerIndex.value === idx ? null : idx;
 }
 
 function moveUp(): void {
-  if (beantwortet.value || selectedAnswerIndex.value === null) return;
+  if (
+    beantwortet.value ||
+    ansicht.value !== "editing" ||
+    selectedAnswerIndex.value === null
+  )
+    return;
   const idx = selectedAnswerIndex.value;
   const arr = antwort.value;
   if (arr.length <= 1) return;
@@ -138,7 +167,12 @@ function moveUp(): void {
 }
 
 function moveDown(): void {
-  if (beantwortet.value || selectedAnswerIndex.value === null) return;
+  if (
+    beantwortet.value ||
+    ansicht.value !== "editing" ||
+    selectedAnswerIndex.value === null
+  )
+    return;
   const idx = selectedAnswerIndex.value;
   const arr = antwort.value;
   if (arr.length <= 1) return;
@@ -159,13 +193,14 @@ function istRichtig(): boolean {
 }
 
 function validate(): void {
+  if (ansicht.value === "solution") return;
   props.exercise.correctlyAnswered = istRichtig();
+  ansicht.value = "validated";
   emit("answered-event");
 }
 
 function showSolution(): void {
-  antwort.value = [...loesung.value];
-  verfuegbar.value = [];
+  ansicht.value = "solution";
   selectedAnswerIndex.value = null;
   if (props.exercise.correctlyAnswered === undefined) {
     props.exercise.correctlyAnswered = false;
