@@ -28,7 +28,10 @@ import { renderRichText } from "@/utils/richText";
 import MExerciseFeedback from "../molecules/MExerciseFeedback.vue";
 
 const props = defineProps<{ question: Exercise; lg?: Lang }>();
-const emit = defineEmits<{ (e: "answered-event"): void }>();
+const emit = defineEmits<{
+  (e: "answered-event"): void;
+  (e: "validated-event", payload: { correct: boolean }): void;
+}>();
 
 const frageText = computed<string>(() => {
   /*
@@ -123,6 +126,7 @@ function optionChanged():void {
     props.question.correctlyAnswered = false;
     console.log("Beantwortet = " + beantwortet.value );
     emit("answered-event");
+    emit("validated-event", { correct: false });
     return;
   }
 
@@ -130,6 +134,7 @@ function optionChanged():void {
     props.question.correctlyAnswered = true;
     console.log("Beantwortet = " + beantwortet.value );
     emit("answered-event");
+    emit("validated-event", { correct: true });
     return;
 
   }
@@ -144,6 +149,7 @@ function validate(): void {
   // dies wird am Frage-Objekt gesetzt, damit das Quiz den Score zählen kann.
   props.question.correctlyAnswered = alleRichtig;
   emit("answered-event");
+  emit("validated-event", { correct: alleRichtig });
 }
 
 function showSolution(): void {

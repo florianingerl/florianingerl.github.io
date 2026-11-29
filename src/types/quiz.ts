@@ -190,8 +190,17 @@ export interface Exercise {
   user?: string;
   // Nur Zur Laufzeit im Browser gesetzt. Wird nicht gespeichert.
   correctlyAnswered?: boolean;
+  tried?: number;
+  correctlySolved?: number;
   // Nur zur Laufzeit im Browser: das geparste gapText mit den bereits
   // ausgefuellten Luecken. Wird nicht gespeichert.
   gaps?: Gap[];
+}
+
+export interface ExerciseScoreResponse {
+  tried: number;
+  correctlySolved: number;
+  userTried: number;
+  userCorrectlySolved: number;
 }
 

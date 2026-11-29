@@ -24,4 +24,20 @@ export const handlers = [
   http.get(`${API_URL}/api/auth/providers`, () =>
     HttpResponse.json({ google: true, github: true }),
   ),
+  http.get(`${API_URL}/api/exercise/:id/score`, () =>
+    HttpResponse.json({
+      tried: 0,
+      correctlySolved: 0,
+      userTried: 0,
+      userCorrectlySolved: 0,
+    }),
+  ),
+  http.post(`${API_URL}/api/exercise/:id/score`, () =>
+    HttpResponse.json({
+      tried: 0,
+      correctlySolved: 0,
+      userTried: 0,
+      userCorrectlySolved: 0,
+    }),
+  ),
 ];

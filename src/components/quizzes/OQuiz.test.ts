@@ -14,6 +14,7 @@ import FilterComponent from "./FilterComponent.vue";
 import VueNewExercise from "./VueNewExercise.vue";
 import MSchoolChooser from "@/components/molecules/MSchoolChooser.vue";
 import MTopicChooser from "@/components/molecules/MTopicChooser.vue";
+import MExerciseScore from "@/components/molecules/MExerciseScore.vue";
 import OExercise from "./OExercise.vue";
 import OQuiz from "./OQuiz.vue";
 
@@ -2361,5 +2362,87 @@ describe("OQuiz: Tutorial-Tab loescht das ganze Thema", () => {
     expect(geloeschteThemen).toEqual([]);
     expect(geloeschteAufgaben).toEqual([]);
     expect(toasts).toHaveLength(0);
+  });
+});
+
+describe("OQuiz: Score", () => {
+  let postedCorrect: boolean | undefined;
+
+  beforeEach(() => {
+    postedCorrect = undefined;
+    server.use(
+      http.get(`${API_URL}/api/quiz`, () =>
+        HttpResponse.json([
+          { _id: "q1", website: "web", subject: QUIZ, name: QUIZ },
+        ]),
+      ),
+      http.get(`${API_URL}/api/topic/:quiz`, () => HttpResponse.json([])),
+      http.get(`${API_URL}/api/exercise`, () =>
+        HttpResponse.json<Exercise[]>([
+          {
+            _id: "e1",
+            quiz: QUIZ,
+            subject: QUIZ,
+            type: "multipleChoice",
+            imageUrl: "",
+            questionOrInstruction: "Frage?",
+            options: [{ option: "a", correct: true }],
+            tried: 2,
+            correctlySolved: 1,
+          },
+        ]),
+      ),
+      http.get(`${API_URL}/api/exercise/:id/score`, () =>
+        HttpResponse.json({
+          tried: 2,
+          correctlySolved: 1,
+          userTried: 0,
+          userCorrectlySolved: 0,
+        }),
+      ),
+      http.post(`${API_URL}/api/exercise/:id/score`, async ({ request }) => {
+        const body = (await request.json()) as { correct: boolean };
+        postedCorrect = body.correct;
+        return HttpResponse.json({
+          tried: 3,
+          correctlySolved: 1,
+          userTried: 1,
+          userCorrectlySolved: 0,
+        });
+      }),
+    );
+  });
+
+  it("uebernimmt die vom Server gemeldeten Zaehler nach validated-event sofort", async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const wrapper = mount(OQuiz, {
+      props: { quiz: QUIZ, lg: "en" },
+      global: {
+        plugins: [pinia, i18n],
+        stubs: { FilterComponent: true, ExerciseNavigation: true },
+      },
+    });
+    await flushPromises();
+
+    const score = () => wrapper.getComponent(MExerciseScore);
+    expect(score().props("tried")).toBe(2);
+    expect(score().props("correctlySolved")).toBe(1);
+    expect(score().props("userTried")).toBe(0);
+    expect(score().text()).toContain("Your score 0/0");
+    expect(score().text()).toContain("Total 1/2");
+
+    wrapper.getComponent(OExercise).vm.$emit("validated-event", {
+      correct: false,
+    });
+    await flushPromises();
+
+    expect(postedCorrect).toBe(false);
+    expect(score().props("tried")).toBe(3);
+    expect(score().props("correctlySolved")).toBe(1);
+    expect(score().props("userTried")).toBe(1);
+    expect(score().props("userCorrectlySolved")).toBe(0);
+    expect(score().text()).toContain("Your score 0/1");
+    expect(score().text()).toContain("Total 1/3");
   });
 });

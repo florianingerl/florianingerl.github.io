@@ -90,7 +90,10 @@ const props = defineProps<{
   lg: Lang;
 }>();
 
-const emit = defineEmits<{ (e: "answered-event"): void }>();
+const emit = defineEmits<{
+  (e: "answered-event"): void;
+  (e: "validated-event", payload: { correct: boolean }): void;
+}>();
 
 const verfuegbar = ref<string[]>([]);
 const antwort = ref<string[]>([]);
@@ -197,6 +200,7 @@ function validate(): void {
   props.exercise.correctlyAnswered = istRichtig();
   ansicht.value = "validated";
   emit("answered-event");
+  emit("validated-event", { correct: props.exercise.correctlyAnswered });
 }
 
 function showSolution(): void {

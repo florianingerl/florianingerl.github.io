@@ -100,7 +100,9 @@
         :exercise="aktuelle"
         :lg="lg"
         :vollbild="istVollbild"
+        v-bind="aktuelleScore"
         @answered-event="calcScore"
+        @validated-event="beiValidiert"
       />
 
       <!-- Die Paginierung steht unter dem Splitter, nicht in einem Panel. -->
@@ -250,6 +252,7 @@ import {
   deleteExercise,
   deleteTopic,
   fehlerText,
+  getExerciseScore,
   getExercises,
   getExercisesBySubject,
   getQuiz,
@@ -259,7 +262,8 @@ import {
   updateExercise,
   getAllTopics,
   createTopic,
-  getTopic
+  getTopic,
+  recordExerciseScore,
 } from "@/api";
 import { useAuthStore } from "@/stores/auth";
 import { useFilterStore } from "@/stores/filter";
@@ -272,7 +276,15 @@ import {
 import { findSubtreeIds } from "@/utils/topicTree";
 import { isExerciseType } from "@/utils/exerciseTypes";
 import { renderRichText } from "@/utils/richText";
-import type { Exercise, Lang, Quiz, QuizName, School, Topic } from "@/types/quiz";
+import type {
+  Exercise,
+  ExerciseScoreResponse,
+  Lang,
+  Quiz,
+  QuizName,
+  School,
+  Topic,
+} from "@/types/quiz";
 
 // "quiz" ist der Name eines Website-Quizzes (z.B. "deutsch"). Buch-Quizzes
 // haben keine eigene Seite, sondern werden ueber ihre _id geladen ("quizId");
@@ -333,6 +345,7 @@ const laden = ref(true);
 const fehler = ref("");
 const i = ref(0);
 const scoreText = ref("");
+const scores = ref<Record<string, ExerciseScoreResponse>>({});
 const tab = ref<"exercise" | "tutorial">("exercise");
 const formOffen = ref(false);
 const editMode = ref(false);
@@ -641,6 +654,64 @@ const displayedQuestions = computed<Exercise[]>(() =>
 const aktuelle = computed<Exercise | undefined>(
   () => displayedQuestions.value[i.value]
 );
+
+let scoreAnfrage = 0;
+
+function wendeScoreAn(id: string, score: ExerciseScoreResponse): void {
+  scores.value[id] = score;
+  const ex = questions.value.find((q) => q._id === id);
+  if (ex) {
+    ex.tried = score.tried;
+    ex.correctlySolved = score.correctlySolved;
+  }
+}
+
+const aktuelleScore = computed<ExerciseScoreResponse>(() => {
+  const ex = aktuelle.value;
+  const id = ex?._id;
+  const score = id ? scores.value[id] : undefined;
+  return {
+    tried: score?.tried ?? ex?.tried ?? 0,
+    correctlySolved: score?.correctlySolved ?? ex?.correctlySolved ?? 0,
+    userTried: score?.userTried ?? 0,
+    userCorrectlySolved: score?.userCorrectlySolved ?? 0,
+  };
+});
+
+async function ladeScore(): Promise<void> {
+  const id = aktuelle.value?._id;
+  const anfrage = ++scoreAnfrage;
+  if (!id) return;
+  try {
+    const score = await getExerciseScore(id);
+    if (anfrage !== scoreAnfrage) return;
+    wendeScoreAn(id, score);
+  } catch (e) {
+    console.warn("Score konnte nicht geladen werden: " + (e as Error).message);
+  }
+}
+
+watch(
+  () => [aktuelle.value?._id, auth.user] as const,
+  () => {
+    void ladeScore();
+  },
+  { immediate: true },
+);
+
+async function beiValidiert(payload: { correct: boolean }): Promise<void> {
+  calcScore();
+  const id = aktuelle.value?._id;
+  if (!id) return;
+  const anfrage = ++scoreAnfrage;
+  try {
+    const score = await recordExerciseScore(id, payload.correct);
+    if (anfrage !== scoreAnfrage) return;
+    wendeScoreAn(id, score);
+  } catch (e) {
+    console.warn("Score konnte nicht gespeichert werden: " + (e as Error).message);
+  }
+}
 
 // Nur die Besitzerin der Aufgabe oder der Benutzer mit der Admin-Adresse
 // darf Aufgaben aendern und loeschen (Aufgabe 16 aus InstructionsForTheAI).

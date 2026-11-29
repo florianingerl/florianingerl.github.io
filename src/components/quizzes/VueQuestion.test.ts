@@ -255,3 +255,20 @@ describe("VueQuestion: Loesung zeigen (Aufgabe 34)", () => {
     }
   });
 });
+
+describe("VueQuestion: validated-event", () => {
+  it("meldet nur echte Pruefungen, aber keine Loesung und keinen Retry", async () => {
+    const ex = reactive<Exercise>(exercise());
+    const wrapper = mount(VueQuestion, { props: { question: ex, lg: "en" } });
+    await nextTick();
+
+    await wrapper.get('button[title="Validate"]').trigger("click");
+    expect(wrapper.emitted("validated-event")).toEqual([[{ correct: false }]]);
+
+    await wrapper.get('button[title="Show me the solution"]').trigger("click");
+    await wrapper.get('button[title="Retry"]').trigger("click");
+    await nextTick();
+
+    expect(wrapper.emitted("validated-event")).toHaveLength(1);
+  });
+});

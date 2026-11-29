@@ -69,7 +69,10 @@ const props = defineProps<{
   lg: Lang
 }>();
 
-const emit = defineEmits<{ (e: "answered-event"): void }>();
+const emit = defineEmits<{
+  (e: "answered-event"): void;
+  (e: "validated-event", payload: { correct: boolean }): void;
+}>();
 
 const auth = useAuthStore();
 
@@ -114,6 +117,7 @@ function onInputChanged() {
      props.exercise.correctlyAnswered = true;
      loesungVorlesen();
      emit("answered-event");
+     emit("validated-event", { correct: true });
   }
 }  
 
@@ -226,6 +230,7 @@ function validate(): void {
   props.exercise.correctlyAnswered = isEverythingCorrect();
   if (props.exercise.correctlyAnswered) loesungVorlesen();
   emit("answered-event");
+  emit("validated-event", { correct: props.exercise.correctlyAnswered });
 }
 
 function retry(): void {

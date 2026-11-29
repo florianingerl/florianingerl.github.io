@@ -1,6 +1,16 @@
 <template>
   <div :class="{ 'vue-exercise--vollbild': vollbild }">
-    <MTopicAndSchoolDisplayer :topic="exercise.topic" :school="exercise.school" />
+    <MTopicAndSchoolDisplayer :topic="exercise.topic" :school="exercise.school">
+      <template #score>
+        <MExerciseScore
+          :tried="tried ?? 0"
+          :correctly-solved="correctlySolved ?? 0"
+          :user-tried="userTried ?? 0"
+          :user-correctly-solved="userCorrectlySolved ?? 0"
+          :lg="lg"
+        />
+      </template>
+    </MTopicAndSchoolDisplayer>
 
     <!-- Horizontale Zweiteilung: links das Aufgabenbild, rechts die Aufgabe.
          Der Benutzer kann die Trennlinie (den Splitter-Riegel) verschieben. -->
@@ -23,6 +33,7 @@
           :is="exerciseComponent"
           v-bind="exerciseProps"
           @answered-event="emit('answered-event')"
+          @validated-event="emit('validated-event', $event)"
         />
       </SplitterPanel>
     </Splitter>
@@ -40,6 +51,7 @@ import VueWordOrder from './VueWordOrder.vue'
 import VueProgramming from './VueProgramming.vue'
 import VueCorrectOrder from './VueCorrectOrder.vue'
 import MTopicAndSchoolDisplayer from '@/components/molecules/MTopicAndSchoolDisplayer.vue'
+import MExerciseScore from '@/components/molecules/MExerciseScore.vue'
 import type { Exercise, Lang } from '@/types/quiz'
 
 const DEFAULT_BILD = 'assets/img/cs/fragezeichen.jpg'
@@ -49,9 +61,16 @@ const props = defineProps<{
   lg: Lang
   // Im Vollbildmodus fuellen Bild und Splitter die verfuegbare Hoehe.
   vollbild?: boolean
+  tried?: number
+  correctlySolved?: number
+  userTried?: number
+  userCorrectlySolved?: number
 }>()
 
-const emit = defineEmits<{ (e: 'answered-event'): void }>()
+const emit = defineEmits<{
+  (e: 'answered-event'): void
+  (e: 'validated-event', payload: { correct: boolean }): void
+}>()
 
 const bildSrc = ref(props.exercise.imageUrl?.trim() || DEFAULT_BILD)
 

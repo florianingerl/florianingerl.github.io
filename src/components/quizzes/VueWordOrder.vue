@@ -34,7 +34,10 @@ const props = defineProps<{
   lg: Lang;
 }>();
 
-const emit = defineEmits<{ (e: "answered-event"): void }>();
+const emit = defineEmits<{
+  (e: "answered-event"): void;
+  (e: "validated-event", payload: { correct: boolean }): void;
+}>();
 
 // Die gemischten Woerter des Satzes.
 const woerter = computed<string[]>(
@@ -97,6 +100,7 @@ function beiEingabe(event: Event): void {
     props.exercise.correctlyAnswered = true;
     loesungVorlesen();
     emit("answered-event");
+    emit("validated-event", { correct: true });
   }
 }
 
@@ -104,6 +108,7 @@ function validate(): void {
   props.exercise.correctlyAnswered = istRichtig();
   if (props.exercise.correctlyAnswered) loesungVorlesen();
   emit("answered-event");
+  emit("validated-event", { correct: props.exercise.correctlyAnswered });
 }
 
 function retry(): void {

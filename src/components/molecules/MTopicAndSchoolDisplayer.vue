@@ -2,7 +2,11 @@
      Flex-Items in einer Zeile, die nicht umbricht. -->
 <template>
   <div class="m-topic-and-school-displayer">
-    <MTopicDisplayer :topic="topic" />
+    <MTopicDisplayer :topic="topic">
+      <template #score>
+        <slot name="score" />
+      </template>
+    </MTopicDisplayer>
     <MSchoolDisplayer :school="school" />
   </div>
 </template>

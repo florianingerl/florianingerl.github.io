@@ -91,7 +91,10 @@ const props = defineProps<{
   lg: Lang;
 }>();
 
-const emit = defineEmits<{ (e: "answered-event"): void }>();
+const emit = defineEmits<{
+  (e: "answered-event"): void;
+  (e: "validated-event", payload: { correct: boolean }): void;
+}>();
 
 // Diese Farben stehen fuer die Pfeile nach dem Pruefen: gruen = richtig, rot = falsch.
 const pfeilFarben = ["green", "red", "black"];
@@ -214,6 +217,7 @@ function validate(): void {
   props.exercise.correctlyAnswered = alleRichtig;
   pfeilModus.value = "validate";
   emit("answered-event");
+  emit("validated-event", { correct: alleRichtig });
   naechsteBild();
 }
 

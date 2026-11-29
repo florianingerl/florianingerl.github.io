@@ -62,7 +62,10 @@ const props = defineProps<{
   lg: Lang;
 }>();
 
-const emit = defineEmits<{ (e: "answered-event"): void }>();
+const emit = defineEmits<{
+  (e: "answered-event"): void;
+  (e: "validated-event", payload: { correct: boolean }): void;
+}>();
 
 const texte: Record<Lang, { allPassed: string; someFailed: string; noId: string }> = {
   de: {
@@ -136,6 +139,7 @@ async function validate(): Promise<void> {
     }
     props.exercise.correctlyAnswered = result.passed;
     emit("answered-event");
+    emit("validated-event", { correct: result.passed });
   } catch (e) {
     error.value = fehlerText(e, "Validation failed.");
   } finally {

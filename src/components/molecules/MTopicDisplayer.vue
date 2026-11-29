@@ -13,6 +13,7 @@
     <span v-else class="text-muted">
       This exercise isn't classified under a topic.
     </span>
+    <slot name="score" />
   </div>
 </template>
 

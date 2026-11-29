@@ -7,6 +7,7 @@ import type {
   User,
   School,
   ProgrammingValidationResult,
+  ExerciseScoreResponse,
 } from "@/types/quiz";
 import type { Book, BookStore } from "@/types/book";
 import { getToken } from "@/authToken";
@@ -49,7 +50,16 @@ export function istNichtAngemeldet(e: unknown): boolean {
 function bereinigen(e: Exercise): Exercise {
   const ohneChecked = (opts?: Exercise["options"]) =>
     opts?.map(({ option, correct }) => ({ option, correct }));
-  const { correctlyAnswered: weg, gaps: auchWeg, programmingCode: _code, ...rest } = e;
+  const {
+    correctlyAnswered: weg,
+    gaps: auchWeg,
+    programmingCode: _code,
+    tried: _tried,
+    correctlySolved: _correctlySolved,
+    userTried: _userTried,
+    userCorrectlySolved: _userCorrectlySolved,
+    ...rest
+  } = e as Exercise & Partial<ExerciseScoreResponse>;
   return {
     ...rest,
     // shuffledSentence und guess einer word-order-Aufgabe bleiben im Browser.
@@ -202,6 +212,24 @@ export async function validateProgrammingExercise(
   const r = await client.post<ProgrammingValidationResult>(
     `/api/exercise/${encodeURIComponent(id)}/validate`,
     { code },
+  );
+  return r.data;
+}
+
+export async function getExerciseScore(id: string): Promise<ExerciseScoreResponse> {
+  const r = await client.get<ExerciseScoreResponse>(
+    `/api/exercise/${encodeURIComponent(id)}/score`,
+  );
+  return r.data;
+}
+
+export async function recordExerciseScore(
+  id: string,
+  correct: boolean,
+): Promise<ExerciseScoreResponse> {
+  const r = await client.post<ExerciseScoreResponse>(
+    `/api/exercise/${encodeURIComponent(id)}/score`,
+    { correct },
   );
   return r.data;
 }
