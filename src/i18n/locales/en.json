@@ -3,6 +3,7 @@
     "exerciseCreated": "The exercise was successfully created in the database.",
     "exerciseUpdated": "The exercise was successfully updated in the database.",
     "exerciseDeleted": "The exercise was successfully deleted from the database.",
+    "topicDeleted": "The topic and all its exercises were successfully deleted from the database.",
     "tutorialSaved": "The tutorial was successfully saved in the database."
   },
   "imageChooser": {

@@ -76,6 +76,21 @@ describe("LoginToEditComponent: angemeldet", () => {
     expect(emitted["logout-clicked"]).toHaveLength(1);
   });
 
+  it("zeigt den eigenen Titel fuer den Loeschknopf", async () => {
+    const { auth, wrapper } = mountBar({
+      canDelete: true,
+      deleteLabel: "Delete the topic and all its exercises",
+    });
+    auth.token = "test-token";
+    auth.user = { name: "Tester", email: "tester@example.com" } as User;
+    await wrapper.vm.$nextTick();
+
+    expect(
+      wrapper.find('[title="Delete the topic and all its exercises"]').exists()
+    ).toBe(true);
+    expect(wrapper.find('[title="Delete the exercise"]').exists()).toBe(false);
+  });
+
   it("blendet die Knopfleiste aus, solange das Formular offen ist", async () => {
     const { auth, wrapper } = mountBar({ formOpen: true, canEdit: true, canDelete: true });
     auth.token = "test-token";

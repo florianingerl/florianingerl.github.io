@@ -190,6 +190,10 @@ export async function deleteExercise(id: string): Promise<void> {
   await client.delete(`/api/exercise/${encodeURIComponent(id)}`);
 }
 
+export async function deleteTopic(id: string): Promise<void> {
+  await client.delete(`/api/topic/${encodeURIComponent(id)}`);
+}
+
 // Prueft eingereichten Code gegen die Testfaelle einer programming-Aufgabe.
 export async function validateProgrammingExercise(
   id: string,

@@ -3,6 +3,7 @@
     "exerciseCreated": "L'exercice a été créé avec succès dans la base de données.",
     "exerciseUpdated": "L'exercice a été mis à jour avec succès dans la base de données.",
     "exerciseDeleted": "L'exercice a été supprimé avec succès de la base de données.",
+    "topicDeleted": "Le sujet et tous ses exercices ont été supprimés avec succès de la base de données.",
     "tutorialSaved": "Le tutoriel a été enregistré avec succès dans la base de données."
   },
   "imageChooser": {

@@ -2116,3 +2116,250 @@ describe("OQuiz: Themenfilter zeigt die Aufgaben der Unterthemen", () => {
     expect(aktuellAngezeigt(wrapper)).toMatchObject({ _id: "e2" });
   });
 });
+
+describe("OQuiz: Tutorial-Tab loescht das ganze Thema", () => {
+  const themen: Topic[] = [
+    {
+      _id: "t1",
+      subject: QUIZ,
+      title: "Topic 1",
+      tutorial: "<p>Tutorial</p>",
+      user: "u-owner",
+    },
+    {
+      _id: "t2",
+      subject: QUIZ,
+      title: "Subtopic",
+      tutorial: "",
+      parentId: "t1",
+      user: "u-owner",
+    },
+    {
+      _id: "t3",
+      subject: QUIZ,
+      title: "Other topic",
+      tutorial: "",
+      user: "u-other",
+    },
+  ];
+
+  const aufgaben: Exercise[] = [
+    {
+      _id: "e1",
+      quiz: "q1",
+      subject: QUIZ,
+      topic: themen[0],
+      type: "gapText",
+      imageUrl: "",
+      questionOrInstruction: "Aufgabe des Themas",
+      gapText: "a {b} c",
+      user: "u-owner",
+    },
+    {
+      _id: "e2",
+      quiz: "q1",
+      subject: QUIZ,
+      topic: themen[1],
+      type: "gapText",
+      imageUrl: "",
+      questionOrInstruction: "Aufgabe des Unterthemas",
+      gapText: "d {e} f",
+      user: "u-owner",
+    },
+    {
+      _id: "e3",
+      quiz: "q1",
+      subject: QUIZ,
+      topic: themen[2],
+      type: "gapText",
+      imageUrl: "",
+      questionOrInstruction: "Aufgabe des anderen Themas",
+      gapText: "g {h} i",
+      user: "u-other",
+    },
+  ];
+
+  let geloeschteThemen: string[];
+  let geloeschteAufgaben: string[];
+  let toasts: ToastMessage[];
+  let onAdd: (message: ToastMessage) => void;
+
+  beforeEach(() => {
+    geloeschteThemen = [];
+    geloeschteAufgaben = [];
+    toasts = [];
+    onAdd = (message) => toasts.push(message);
+    ToastEventBus.on("add", onAdd);
+    i18n.global.locale.value = "de";
+
+    server.use(
+      http.get(`${API_URL}/api/quiz`, () =>
+        HttpResponse.json([
+          { _id: "q1", website: "web", subject: QUIZ, name: QUIZ },
+        ]),
+      ),
+      http.get(`${API_URL}/api/topic/:quiz`, () => HttpResponse.json(themen)),
+      http.get(`${API_URL}/api/school`, () => HttpResponse.json([])),
+      http.get(`${API_URL}/api/exercise`, () =>
+        HttpResponse.json<Exercise[]>(aufgaben),
+      ),
+      http.delete(`${API_URL}/api/topic/:id`, ({ params }) => {
+        geloeschteThemen.push(String(params.id));
+        return HttpResponse.json({ message: "deleted" });
+      }),
+      http.delete(`${API_URL}/api/exercise/:id`, ({ params }) => {
+        geloeschteAufgaben.push(String(params.id));
+        return HttpResponse.json({ message: "deleted" });
+      }),
+    );
+  });
+
+  afterEach(() => {
+    ToastEventBus.off("add", onAdd);
+    vi.restoreAllMocks();
+  });
+
+  async function mountMitBenutzer(user: User) {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const auth = useAuthStore();
+    auth.user = user;
+
+    const wrapper = mount(OQuiz, {
+      props: { quiz: QUIZ, lg: "en" },
+      global: {
+        plugins: [pinia, i18n],
+        stubs: {
+          LoginToEditComponent: false,
+          ExerciseNavigation: false,
+        },
+      },
+      shallow: true,
+    });
+    await flushPromises();
+    auth.token = "test-token";
+    await flushPromises();
+    return wrapper;
+  }
+
+  async function tutorialOeffnen(wrapper: ReturnType<typeof mount>): Promise<void> {
+    const tutorialTab = wrapper
+      .findAll('button[role="tab"]')
+      .find((button) => button.text() === "Tutorial");
+    expect(tutorialTab).toBeTruthy();
+    await tutorialTab!.trigger("click");
+    await flushPromises();
+  }
+
+  it("zeigt den Loeschknopf nur fuer die Besitzerin des Themas und aller Aufgaben", async () => {
+    const owner = await mountMitBenutzer({
+      _id: "u-owner",
+      name: "Owner",
+      email: "owner@example.com",
+    } as User);
+    await tutorialOeffnen(owner);
+    expect(
+      owner.find('[title="Delete the topic and all its exercises"]').exists(),
+    ).toBe(true);
+    expect(owner.find('[title="Delete the exercise"]').exists()).toBe(false);
+    owner.unmount();
+
+    const fremd = await mountMitBenutzer({
+      _id: "u-other",
+      name: "Other",
+      email: "other@example.com",
+    } as User);
+    await tutorialOeffnen(fremd);
+    expect(
+      fremd.find('[title="Delete the topic and all its exercises"]').exists(),
+    ).toBe(false);
+    fremd.unmount();
+
+    const admin = await mountMitBenutzer({
+      _id: "u-admin",
+      name: "Admin",
+      email: "imelflorianingerl@gmail.com",
+    } as User);
+    await tutorialOeffnen(admin);
+    expect(
+      admin.find('[title="Delete the topic and all its exercises"]').exists(),
+    ).toBe(true);
+    admin.unmount();
+  });
+
+  it("versteckt den Loeschknopf, wenn eine Aufgabe des Themas einem anderen gehoert", async () => {
+    server.use(
+      http.get(`${API_URL}/api/exercise`, () =>
+        HttpResponse.json<Exercise[]>([
+          aufgaben[0],
+          { ...aufgaben[1], user: "u-other" },
+          aufgaben[2],
+        ]),
+      ),
+    );
+
+    const wrapper = await mountMitBenutzer({
+      _id: "u-owner",
+      name: "Owner",
+      email: "owner@example.com",
+    } as User);
+    await tutorialOeffnen(wrapper);
+
+    expect(
+      wrapper.find('[title="Delete the topic and all its exercises"]').exists(),
+    ).toBe(false);
+  });
+
+  it("loescht nach der Bestaetigung das Thema samt Unterthemen und Aufgaben", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const wrapper = await mountMitBenutzer({
+      _id: "u-owner",
+      name: "Owner",
+      email: "owner@example.com",
+    } as User);
+    await tutorialOeffnen(wrapper);
+
+    await wrapper
+      .get('[title="Delete the topic and all its exercises"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(window.confirm).toHaveBeenCalledWith(
+      'Do you really want to delete the topic "Topic 1" and all its exercises?',
+    );
+    expect(geloeschteThemen).toEqual(["t1"]);
+    expect(geloeschteAufgaben).toEqual([]);
+    expect(toasts).toHaveLength(1);
+    expect(toasts[0]).toMatchObject({
+      severity: "success",
+      summary:
+        "Das Thema und alle seine Aufgaben wurden erfolgreich aus der Datenbank gelöscht.",
+    });
+    // e1 und e2 gehoeren zum geloeschten Thema, e3 bleibt uebrig.
+    const exercisesTab = wrapper
+      .findAll('button[role="tab"]')
+      .find((button) => button.text() === "Exercises");
+    await exercisesTab!.trigger("click");
+    await flushPromises();
+    expect(wrapper.get('input[type="number"]').attributes("max")).toBe("0");
+  });
+
+  it("loescht nichts, wenn die Bestaetigung abgebrochen wird", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    const wrapper = await mountMitBenutzer({
+      _id: "u-owner",
+      name: "Owner",
+      email: "owner@example.com",
+    } as User);
+    await tutorialOeffnen(wrapper);
+
+    await wrapper
+      .get('[title="Delete the topic and all its exercises"]')
+      .trigger("click");
+    await flushPromises();
+
+    expect(geloeschteThemen).toEqual([]);
+    expect(geloeschteAufgaben).toEqual([]);
+    expect(toasts).toHaveLength(0);
+  });
+});

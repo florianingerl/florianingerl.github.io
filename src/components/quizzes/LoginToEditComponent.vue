@@ -27,7 +27,7 @@
           v-if="!formOpen && canDelete"
           type="button"
           class="btn btn-danger"
-          title="Delete the exercise"
+          :title="deleteLabel"
           @click="emit('delete-clicked')"
         >
           <i class="bi bi-trash" aria-hidden="true"></i>
@@ -107,11 +107,13 @@ withDefaults(
     // Es ist eine Aufgabe ausgewaehlt (bzw. mit _id gespeichert).
     canEdit?: boolean;
     canDelete?: boolean;
+    deleteLabel?: string;
   }>(),
   {
     formOpen: false,
     canEdit: false,
     canDelete: false,
+    deleteLabel: "Delete the exercise",
   }
 );
 

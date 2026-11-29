@@ -32,7 +32,8 @@
         class="flex-grow-1"
         :form-open="formOffen"
         :can-edit="!!aktuelle && darfAendern"
-        :can-delete="!!aktuelle?._id && darfAendern"
+        :can-delete="tab === 'tutorial' ? darfTopicLoeschen : !!aktuelle?._id && darfAendern"
+        :delete-label="tab === 'tutorial' ? 'Delete the topic and all its exercises' : undefined"
         @create-clicked="oeffneFormular(false)"
         @edit-clicked="oeffneFormular(true)"
         @delete-clicked="loeschen"
@@ -247,6 +248,7 @@ import {
   API_URL,
   createExercise,
   deleteExercise,
+  deleteTopic,
   fehlerText,
   getExercises,
   getExercisesBySubject,
@@ -648,6 +650,41 @@ const darfAendern = computed(() => {
   if (!auth.angemeldet || !aktuelle.value) return false;
   if (auth.email.trim().toLowerCase() === EXPORT_EMAIL) return true;
   return !!aktuelle.value.user && aktuelle.value.user === auth.user?._id;
+});
+
+function topicIdVon(exercise: Exercise): string | undefined {
+  return typeof exercise.topic === "string"
+    ? exercise.topic
+    : exercise.topic?._id;
+}
+
+const aktivesTopic = computed<Topic | undefined>(() => {
+  const topic = aktuelle.value?.topic;
+  if (!topic) return undefined;
+  if (typeof topic === "string") {
+    return topics.value.find((t) => t._id === topic);
+  }
+  return topic;
+});
+
+const darfTopicLoeschen = computed(() => {
+  if (!auth.angemeldet || !aktivesTopic.value?._id) return false;
+  if (auth.email.trim().toLowerCase() === EXPORT_EMAIL) return true;
+  const userId = auth.user?._id;
+  if (
+    !userId ||
+    !aktivesTopic.value.user ||
+    aktivesTopic.value.user !== userId
+  ) {
+    return false;
+  }
+  const ids = findSubtreeIds(topics.value, aktivesTopic.value._id);
+  return questions.value
+    .filter((q) => {
+      const id = topicIdVon(q);
+      return !!id && ids.includes(id);
+    })
+    .every((q) => !!q.user && q.user === userId);
 });
 
 const letzterIndex = computed(() =>
@@ -1120,9 +1157,44 @@ async function gespeichert(ex: Exercise): Promise<void> {
   }
 }
 
+async function topicLoeschen(): Promise<void> {
+  const topic = aktivesTopic.value;
+  if (!topic?._id || !darfTopicLoeschen.value) return;
+  if (
+    !window.confirm(
+      `Do you really want to delete the topic "${topic.title}" and all its exercises?`
+    )
+  ) {
+    return;
+  }
+  try {
+    await deleteTopic(topic._id);
+    const ids = findSubtreeIds(topics.value, topic._id);
+    questions.value = questions.value.filter((q) => {
+      const id = topicIdVon(q);
+      return !id || !ids.includes(id);
+    });
+    topics.value = topics.value.filter((t) => !t._id || !ids.includes(t._id));
+    if (filter.value.topicId && ids.includes(filter.value.topicId)) {
+      filter.value.topicId = "";
+    }
+    i.value = Math.max(0, Math.min(i.value, letzterIndex.value));
+    currentTutorial.value = "";
+    await setCurrentTutorial();
+    showSuccessToast("toasts.topicDeleted");
+  } catch (e) {
+    if (sitzungAbgelaufen(e)) return;
+    alert(`Löschen fehlgeschlagen: ${fehlerText(e, (e as Error).message)}`);
+  }
+}
+
 async function loeschen(): Promise<void> {
   if (!auth.angemeldet) {
     dialogOeffnen("login");
+    return;
+  }
+  if (tab.value === "tutorial") {
+    await topicLoeschen();
     return;
   }
   const q = aktuelle.value;
