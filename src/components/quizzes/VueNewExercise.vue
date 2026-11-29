@@ -35,6 +35,7 @@
           <option value="matching">Matching</option>
           <option value="wordOrder">Word order</option>
           <option value="programming">Programming</option>
+          <option value="correctOrder">Correct order</option>
         </select>
       </div>
       <div v-if="exercise.type === 'programming'">
@@ -135,6 +136,43 @@
         <div v-if="exercise.type === 'wordOrder'" class="mb-3 mt-3">
           <label class="form-label">Sentence (it will be shown shuffled):</label>
           <input v-model="wordOrderSentence" type="text" class="form-control" />
+        </div>
+
+        <div v-if="exercise.type === 'correctOrder'" class="correct-order-editor mb-3 mt-3">
+          <p>Sentences in the correct order (at least two):</p>
+          <div class="d-flex gap-2 align-items-start">
+            <ul id="correct-order-sentences" class="list-group flex-grow-1">
+              <li
+                v-for="(sentence, idx) in correctOrderSentences"
+                :key="idx"
+                class="list-group-item"
+                :class="{ active: correctOrderSelectedIndex === idx }"
+                @click="selectCorrectOrderSentence(idx)"
+              >
+                <input
+                  class="form-control"
+                  type="text"
+                  :value="sentence"
+                  :placeholder="`Sentence ${idx + 1}`"
+                  @input="updateCorrectOrderSentence(idx, $event)"
+                  @click.stop="selectCorrectOrderSentence(idx)"
+                />
+              </li>
+            </ul>
+            <div class="d-flex flex-column gap-2">
+              <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="correctOrderSelectedIndex === null || correctOrderSentences.length <= 1" @click="moveCorrectOrderUp">
+                <i class="bi bi-arrow-up"></i>
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="correctOrderSelectedIndex === null || correctOrderSentences.length <= 1" @click="moveCorrectOrderDown">
+                <i class="bi bi-arrow-down"></i>
+              </button>
+            </div>
+          </div>
+          <div class="mt-2 d-flex gap-2 align-items-center">
+            <input v-model="newCorrectOrderSentence" type="text" class="form-control" placeholder="Sentence" @keydown.enter.prevent="addCorrectOrderSentence" />
+            <button type="button" class="btn btn-secondary" @click="addCorrectOrderSentence">Add</button>
+            <button type="button" class="btn btn-secondary" :disabled="correctOrderSelectedIndex === null || correctOrderSentences.length <= 2" @click="removeCorrectOrderSentence">Remove</button>
+          </div>
         </div>
 
         <div v-if="exercise.type === 'programming'" class="mb-3 mt-3 programming-editor">
@@ -321,6 +359,9 @@ const allOptions = ref<string[]>([])
 const selectedIndex = ref<number | null>(null)
 // Der Satz einer word-order-Aufgabe.
 const wordOrderSentence = ref('')
+const correctOrderSentences = ref<string[]>(['', ''])
+const correctOrderSelectedIndex = ref<number | null>(null)
+const newCorrectOrderSentence = ref('')
 // Programming exercise: language, solution and test cases.
 const programmingLanguage = ref<ProgrammingLanguage>('JavaScript')
 const programmingSolution = ref('')
@@ -381,6 +422,50 @@ function moveDown(): void {
   selectedIndex.value = newIdx
 }
 
+function updateCorrectOrderSentence(idx: number, event: Event): void {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement)) return;
+  correctOrderSentences.value[idx] = input.value;
+}
+
+function selectCorrectOrderSentence(idx: number): void {
+  correctOrderSelectedIndex.value = correctOrderSelectedIndex.value === idx ? null : idx
+}
+
+function moveCorrectOrderUp(): void {
+  if (correctOrderSelectedIndex.value === null || correctOrderSentences.value.length <= 1) return
+  const idx = correctOrderSelectedIndex.value
+  const arr = correctOrderSentences.value
+  const newIdx = (idx - 1 + arr.length) % arr.length
+  const [item] = arr.splice(idx, 1)
+  arr.splice(newIdx, 0, item)
+  correctOrderSelectedIndex.value = newIdx
+}
+
+function moveCorrectOrderDown(): void {
+  if (correctOrderSelectedIndex.value === null || correctOrderSentences.value.length <= 1) return
+  const idx = correctOrderSelectedIndex.value
+  const arr = correctOrderSentences.value
+  const newIdx = (idx + 1) % arr.length
+  const [item] = arr.splice(idx, 1)
+  arr.splice(newIdx, 0, item)
+  correctOrderSelectedIndex.value = newIdx
+}
+
+function addCorrectOrderSentence(): void {
+  const sentence = newCorrectOrderSentence.value.trim()
+  if (!sentence) return
+  correctOrderSentences.value.push(sentence)
+  correctOrderSelectedIndex.value = correctOrderSentences.value.length - 1
+  newCorrectOrderSentence.value = ''
+}
+
+function removeCorrectOrderSentence(): void {
+  if (correctOrderSelectedIndex.value === null || correctOrderSentences.value.length <= 2) return
+  correctOrderSentences.value.splice(correctOrderSelectedIndex.value, 1)
+  correctOrderSelectedIndex.value = null
+}
+
 function addOption(): void {
   if (!newOption.value) return
   allOptions.value.push(newOption.value)
@@ -425,6 +510,18 @@ function save(): void {
   } else {
     delete exercise.value.wordorder
   }
+  if (exercise.value.type === 'correctOrder') {
+    const saetze = correctOrderSentences.value
+      .map((satz) => satz.trim())
+      .filter((satz) => satz !== '')
+    if (saetze.length < 2) {
+      alert('A correct order exercise needs at least two sentences.')
+      return
+    }
+    exercise.value.correctOrderSentences = saetze
+  } else {
+    delete exercise.value.correctOrderSentences
+  }
   if (exercise.value.type === 'programming') {
     const solution = programmingSolution.value.trim()
     if (!solution) {
@@ -450,7 +547,7 @@ function save(): void {
 onMounted(async () => {
   if (!props.questionOfQuiz) return
   // Beim Bearbeiten wird die Frage mit ihrer _id über­nomen, beim Anlegen nur als Vorlage ohne _id
-  const { _id, correctlyAnswered: _ca, gaps: _g, guessedSentences: _gs, wordorder: _wo, ...vorlage } = props.questionOfQuiz
+  const { _id, correctlyAnswered: _ca, gaps: _g, guessedSentences: _gs, wordorder: _wo, correctOrderSentences: _cos, ...vorlage } = props.questionOfQuiz
   exercise.value = {
     ...vorlage,
     quiz: props.quiz,
@@ -463,6 +560,10 @@ onMounted(async () => {
     sentences.value = props.questionOfQuiz.sentences.map((s) => ({ ...s }))
   }
   wordOrderSentence.value = props.questionOfQuiz.wordorder?.sentence ?? ''
+  correctOrderSentences.value = props.questionOfQuiz.correctOrderSentences?.length
+    ? [...props.questionOfQuiz.correctOrderSentences]
+    : ['', '']
+  correctOrderSelectedIndex.value = null
   programmingLanguage.value = props.questionOfQuiz.programminglanguage ?? 'JavaScript'
   programmingSolution.value = props.questionOfQuiz.function ?? ''
   programmingTestcases.value = props.questionOfQuiz.testcases ?? ''

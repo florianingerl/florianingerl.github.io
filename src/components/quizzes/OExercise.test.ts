@@ -7,6 +7,7 @@ import OExercise from "./OExercise.vue";
 import VueMCGaps from "./VueMCGaps.vue";
 import VueQuestion from "./VueQuestion.vue";
 import VueProgramming from "./VueProgramming.vue";
+import VueCorrectOrder from "./VueCorrectOrder.vue";
 
 // Eine Aufgabe, wie sie im Quiz vorkommt. Die erste Option ist die richtige.
 function aufgabe(overrides: Partial<Exercise> = {}): Exercise {
@@ -97,6 +98,21 @@ describe("OExercise: Splitter aus Bild und Aufgabe", () => {
     const programming = wrapper.findComponent(VueProgramming);
     expect(programming.exists()).toBe(true);
     expect(programming.props("exercise")).toEqual(ex);
+  });
+
+  it("waehlt fuer correctOrder die VueCorrectOrder-Aufgabe", () => {
+    const ex = aufgabe({
+      type: "correctOrder",
+      correctOrderSentences: ["Erste", "Zweite"],
+    });
+    const wrapper = mount(OExercise, {
+      props: { exercise: ex, lg: "en" },
+      global,
+    });
+
+    const correctOrder = wrapper.findComponent(VueCorrectOrder);
+    expect(correctOrder.exists()).toBe(true);
+    expect(correctOrder.props("exercise")).toEqual(ex);
   });
 });
 

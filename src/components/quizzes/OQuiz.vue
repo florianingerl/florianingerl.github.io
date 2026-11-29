@@ -536,6 +536,7 @@ function suchTexte(q: Exercise): string[] {
     ...(q.optionsFr ?? []).map((o) => o.option),
     ...(q.sentences ?? []).flatMap((s) => [s.part1, s.part2]),
     q.wordorder?.sentence ?? "",
+    ...(q.correctOrderSentences ?? []),
   ];
 }
 

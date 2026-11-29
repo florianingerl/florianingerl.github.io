@@ -21,7 +21,8 @@ export type ExerciseType =
   | "multipleChoice"
   | "matching"
   | "wordOrder"
-  | "programming";
+  | "programming"
+  | "correctOrder";
 
 export type ProgrammingLanguage =
   | "JavaScript"
@@ -175,6 +176,7 @@ export interface Exercise {
   guessedSentences?: TwoPartSentences[];
   // word order
   wordorder?: WordOrderSentence;
+  correctOrderSentences?: string[];
   // programming
   programminglanguage?: ProgrammingLanguage;
   function?: string;

@@ -62,6 +62,7 @@ describe("VueFilterDialog: erweiterter Filter", () => {
       "Matching",
       "Word order",
       "Programming",
+      "Correct order",
     ]);
   });
 

@@ -13,6 +13,7 @@ export const EXERCISE_TYPE_OPTIONS: ExerciseTypeOption[] = [
   { value: "matching", label: "Matching" },
   { value: "wordOrder", label: "Word order" },
   { value: "programming", label: "Programming" },
+  { value: "correctOrder", label: "Correct order" },
 ];
 
 export const EXERCISE_TYPES: ExerciseType[] = EXERCISE_TYPE_OPTIONS.map(

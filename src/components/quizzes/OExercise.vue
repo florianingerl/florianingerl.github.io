@@ -38,6 +38,7 @@ import VueMatching from './VueMatching.vue'
 import VueQuestion from './VueQuestion.vue'
 import VueWordOrder from './VueWordOrder.vue'
 import VueProgramming from './VueProgramming.vue'
+import VueCorrectOrder from './VueCorrectOrder.vue'
 import MTopicAndSchoolDisplayer from '@/components/molecules/MTopicAndSchoolDisplayer.vue'
 import type { Exercise, Lang } from '@/types/quiz'
 
@@ -78,6 +79,8 @@ const exerciseComponent = computed(() => {
       return VueWordOrder
     case 'programming':
       return VueProgramming
+    case 'correctOrder':
+      return VueCorrectOrder
     default:
       // multipleChoice und alles Unbekannte zeigen die Fragen-Optionen.
       return VueQuestion

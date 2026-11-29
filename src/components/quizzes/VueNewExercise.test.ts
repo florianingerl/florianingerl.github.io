@@ -728,3 +728,86 @@ describe("VueNewExercise: Save als Default-Knopf", () => {
     expect(form.findAll('input[type="text"]').length).toBeGreaterThan(0);
   });
 });
+
+describe("VueNewExercise: correct order anlegen", () => {
+  it("speichert die Saetze in der angegebenen Reihenfolge", async () => {
+    const wrapper = await mountForm();
+    await wrapper.get("#exercise-type").setValue("correctOrder");
+
+    const inputs = wrapper.findAll("#correct-order-sentences input");
+    expect(inputs).toHaveLength(2);
+    await inputs[0].setValue("Zuerst");
+    await inputs[1].setValue("Danach");
+
+    await wrapper.find("form").trigger("submit");
+
+    const emitted = wrapper.emitted("new-exercise-created");
+    expect(emitted).toBeTruthy();
+    expect((emitted![0][0] as Exercise).correctOrderSentences).toEqual([
+      "Zuerst",
+      "Danach",
+    ]);
+  });
+
+  it("verlangt mindestens zwei nicht leere Saetze", async () => {
+    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+    const wrapper = await mountForm();
+    await wrapper.get("#exercise-type").setValue("correctOrder");
+    const inputs = wrapper.findAll("#correct-order-sentences input");
+    await inputs[0].setValue("Nur ein Satz");
+
+    await wrapper.find("form").trigger("submit");
+
+    expect(alertSpy).toHaveBeenCalled();
+    expect(wrapper.emitted("new-exercise-created")).toBeFalsy();
+    alertSpy.mockRestore();
+  });
+
+  it("bewegt einen ausgewaehlten Satz mit modulo nach oben", async () => {
+    const wrapper = await mountForm();
+    await wrapper.get("#exercise-type").setValue("correctOrder");
+    const inputs = wrapper.findAll("#correct-order-sentences input");
+    await inputs[0].setValue("A");
+    await inputs[1].setValue("B");
+
+    await wrapper.findAll("#correct-order-sentences li")[0].trigger("click");
+    const up = wrapper
+      .get(".correct-order-editor")
+      .findAll("button")
+      .find((button) => button.find("i.bi-arrow-up").exists())!;
+    await up.trigger("click");
+
+    await wrapper.find("form").trigger("submit");
+
+    expect((wrapper.emitted("new-exercise-created")![0][0] as Exercise).correctOrderSentences).toEqual([
+      "B",
+      "A",
+    ]);
+  });
+
+  it("uebernimmt die Saetze einer Vorlage", async () => {
+    const vorlage: Exercise = {
+      _id: "co1",
+      quiz: "english",
+      type: "correctOrder",
+      questionOrInstruction: "Order the sentences",
+      imageUrl: "",
+      correctOrderSentences: ["Eins", "Zwei", "Drei"],
+    };
+    const wrapper = mount(VueNewExercise, {
+      props: {
+        quiz: "english",
+        editMode: true,
+        questionOfQuiz: vorlage,
+      },
+      shallow: true,
+      global: { renderStubDefaultSlot: true },
+    });
+    await flushPromises();
+
+    const texte = wrapper
+      .findAll("#correct-order-sentences input")
+      .map((input) => (input.element as HTMLInputElement).value);
+    expect(texte).toEqual(["Eins", "Zwei", "Drei"]);
+  });
+});
