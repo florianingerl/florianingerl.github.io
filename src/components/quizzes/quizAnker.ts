@@ -17,4 +17,5 @@ export const QUIZ_ANKER: Record<QuizName, string> = {
   informatics: "infouni",
   programming: "programmierung",
   webprogramming: "websitenundflyer",
+  chemistry: "chemieschule",
 };

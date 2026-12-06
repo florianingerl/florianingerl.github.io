@@ -12,7 +12,8 @@ export type QuizName =
   | "webprogramming"
   | "informatics"
   | "programming"
-  | "physics";
+  | "physics"
+  | "chemistry";
 
 export type Lang = "de" | "en" | "fr" | "it" | "es";
 
