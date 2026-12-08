@@ -16,7 +16,7 @@
          Der Benutzer kann die Trennlinie (den Splitter-Riegel) verschieben. -->
     <Splitter class="vue-exercise-splitter">
       <SplitterPanel :size="50" :minSize="10">
-        <!-- Das Bild liegt in einem scrollbaren Rahmen. object-fit: cover
+        <!-- Das Bild liegt in einem scrollbaren Rahmen. object-fit: contain
              fuellt den Rahmen vollstaendig aus und beschneidet an den Raendern. -->
         <div class="vue-exercise__bild-wrapper">
           <img
@@ -116,7 +116,7 @@ const exerciseProps = computed(() =>
 
 <style scoped>
 /* Der Rahmen des Bildes ist scrollbar, falls das Bild groesser ist als der
-   Rahmen. Das Bild selbst fuellt ihn mit object-fit: cover aus. Die Hoehe kommt
+   Rahmen. Das Bild selbst fuellt ihn mit object-fit: contain aus. Die Hoehe kommt
    aus der gemeinsamen CSS-Variablen (im Vollbild 100%). */
 .vue-exercise__bild-wrapper {
   overflow: auto;
@@ -127,7 +127,7 @@ const exerciseProps = computed(() =>
   display: block;
   width: 100%;
   height: var(--exercise-image-height);
-  object-fit: cover;
+  object-fit: contain;
   object-position: center;
 }
 
