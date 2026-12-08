@@ -195,7 +195,7 @@ function vor(): void {
 
 .image-chooser-and-displayer__img {
   display: block;
-  object-fit: cover;
+  object-fit: contain;
   object-position: center;
 }
 
