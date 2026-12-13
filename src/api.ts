@@ -66,6 +66,10 @@ function bereinigen(e: Exercise): Exercise {
     wordorder: rest.wordorder
       ? { sentence: rest.wordorder.sentence }
       : rest.wordorder,
+    // guess einer translation-Aufgabe bleibt im Browser.
+    translation: rest.translation
+      ? { sentence: rest.translation.sentence, translation: rest.translation.translation }
+      : rest.translation,
     options: ohneChecked(rest.options),
     optionsEn: ohneChecked(rest.optionsEn),
     optionsFr: ohneChecked(rest.optionsFr),

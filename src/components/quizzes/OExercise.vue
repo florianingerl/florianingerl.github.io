@@ -50,6 +50,7 @@ import VueQuestion from './VueQuestion.vue'
 import VueWordOrder from './VueWordOrder.vue'
 import VueProgramming from './VueProgramming.vue'
 import VueCorrectOrder from './VueCorrectOrder.vue'
+import VueTranslation from './VueTranslation.vue'
 import MTopicAndSchoolDisplayer from '@/components/molecules/MTopicAndSchoolDisplayer.vue'
 import MExerciseScore from '@/components/molecules/MExerciseScore.vue'
 import type { Exercise, Lang } from '@/types/quiz'
@@ -100,6 +101,8 @@ const exerciseComponent = computed(() => {
       return VueProgramming
     case 'correctOrder':
       return VueCorrectOrder
+    case 'translation':
+      return VueTranslation
     default:
       // multipleChoice und alles Unbekannte zeigen die Fragen-Optionen.
       return VueQuestion

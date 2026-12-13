@@ -8,6 +8,7 @@ import VueMCGaps from "./VueMCGaps.vue";
 import VueQuestion from "./VueQuestion.vue";
 import VueProgramming from "./VueProgramming.vue";
 import VueCorrectOrder from "./VueCorrectOrder.vue";
+import VueTranslation from "./VueTranslation.vue";
 
 // Eine Aufgabe, wie sie im Quiz vorkommt. Die erste Option ist die richtige.
 function aufgabe(overrides: Partial<Exercise> = {}): Exercise {
@@ -113,6 +114,21 @@ describe("OExercise: Splitter aus Bild und Aufgabe", () => {
     const correctOrder = wrapper.findComponent(VueCorrectOrder);
     expect(correctOrder.exists()).toBe(true);
     expect(correctOrder.props("exercise")).toEqual(ex);
+  });
+
+  it("waehlt fuer translation die VueTranslation-Aufgabe", () => {
+    const ex = aufgabe({
+      type: "translation",
+      translation: { sentence: "Guten Morgen", translation: "Good morning" },
+    });
+    const wrapper = mount(OExercise, {
+      props: { exercise: ex, lg: "en" },
+      global,
+    });
+
+    const translation = wrapper.findComponent(VueTranslation);
+    expect(translation.exists()).toBe(true);
+    expect(translation.props("exercise")).toEqual(ex);
   });
 });
 

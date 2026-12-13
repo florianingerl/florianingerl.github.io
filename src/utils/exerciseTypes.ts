@@ -14,6 +14,7 @@ export const EXERCISE_TYPE_OPTIONS: ExerciseTypeOption[] = [
   { value: "wordOrder", label: "Word order" },
   { value: "programming", label: "Programming" },
   { value: "correctOrder", label: "Correct order" },
+  { value: "translation", label: "Translation" },
 ];
 
 export const EXERCISE_TYPES: ExerciseType[] = EXERCISE_TYPE_OPTIONS.map(

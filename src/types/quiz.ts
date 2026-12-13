@@ -23,7 +23,8 @@ export type ExerciseType =
   | "matching"
   | "wordOrder"
   | "programming"
-  | "correctOrder";
+  | "correctOrder"
+  | "translation";
 
 export type ProgrammingLanguage =
   | "JavaScript"
@@ -76,6 +77,14 @@ export interface TwoPartSentences {
 export interface WordOrderSentence {
   sentence: string;
   shuffledSentence?: string[];
+  guess?: string;
+}
+
+// Eine Uebersetzungs-Aufgabe: ein Satz und seine Uebersetzung/Loesung.
+// guess ist nur ein Laufzeitfeld und wird nicht gespeichert.
+export interface TranslationExercise {
+  sentence: string;
+  translation: string;
   guess?: string;
 }
 
@@ -177,6 +186,8 @@ export interface Exercise {
   guessedSentences?: TwoPartSentences[];
   // word order
   wordorder?: WordOrderSentence;
+  // translation
+  translation?: TranslationExercise;
   correctOrderSentences?: string[];
   // programming
   programminglanguage?: ProgrammingLanguage;

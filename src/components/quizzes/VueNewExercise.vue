@@ -36,6 +36,7 @@
           <option value="wordOrder">Word order</option>
           <option value="programming">Programming</option>
           <option value="correctOrder">Correct order</option>
+          <option value="translation">Translation</option>
         </select>
       </div>
       <div v-if="exercise.type === 'programming'">
@@ -151,6 +152,17 @@
         <div v-if="exercise.type === 'wordOrder'" class="mb-3 mt-3">
           <label class="form-label">Sentence (it will be shown shuffled):</label>
           <input v-model="wordOrderSentence" type="text" class="form-control" />
+        </div>
+
+        <div v-if="exercise.type === 'translation'" class="mb-3 mt-3">
+          <div class="mb-2">
+            <label class="form-label" for="translation-sentence">To be translated:</label>
+            <input id="translation-sentence" v-model="translationSentence" type="text" class="form-control" />
+          </div>
+          <div class="mb-2">
+            <label class="form-label" for="translation-solution">Translation:</label>
+            <input id="translation-solution" v-model="translationSolution" type="text" class="form-control" />
+          </div>
         </div>
 
         <div v-if="exercise.type === 'correctOrder'" class="correct-order-editor mb-3 mt-3">
@@ -376,6 +388,9 @@ const editingOptionIndex = ref<number | null>(null)
 const optionInputs = ref<(HTMLInputElement | null)[]>([])
 // Der Satz einer word-order-Aufgabe.
 const wordOrderSentence = ref('')
+// Eine translation-Aufgabe: der Satz und seine Loesung.
+const translationSentence = ref('')
+const translationSolution = ref('')
 const correctOrderSentences = ref<string[]>(['', ''])
 const correctOrderSelectedIndex = ref<number | null>(null)
 const newCorrectOrderSentence = ref('')
@@ -552,6 +567,17 @@ function save(): void {
   } else {
     delete exercise.value.wordorder
   }
+  if (exercise.value.type === 'translation') {
+    const satz = translationSentence.value.trim()
+    const loesung = translationSolution.value.trim()
+    if (!satz || !loesung) {
+      alert('A translation exercise needs a sentence and a translation.')
+      return
+    }
+    exercise.value.translation = { sentence: satz, translation: loesung }
+  } else {
+    delete exercise.value.translation
+  }
   if (exercise.value.type === 'correctOrder') {
     const saetze = correctOrderSentences.value
       .map((satz) => satz.trim())
@@ -588,8 +614,8 @@ function save(): void {
 
 onMounted(async () => {
   if (!props.questionOfQuiz) return
-  // Beim Bearbeiten wird die Frage mit ihrer _id über­nomen, beim Anlegen nur als Vorlage ohne _id
-  const { _id, correctlyAnswered: _ca, gaps: _g, guessedSentences: _gs, wordorder: _wo, correctOrderSentences: _cos, ...vorlage } = props.questionOfQuiz
+  // Beim Bearbeiten wird die Frage mit ihrer _id Ǭber��nomen, beim Anlegen nur als Vorlage ohne _id
+  const { _id, correctlyAnswered: _ca, gaps: _g, guessedSentences: _gs, wordorder: _wo, translation: _tr, correctOrderSentences: _cos, ...vorlage } = props.questionOfQuiz
   exercise.value = {
     ...vorlage,
     quiz: props.quiz,
@@ -603,6 +629,8 @@ onMounted(async () => {
     sentences.value = props.questionOfQuiz.sentences.map((s) => ({ ...s }))
   }
   wordOrderSentence.value = props.questionOfQuiz.wordorder?.sentence ?? ''
+  translationSentence.value = props.questionOfQuiz.translation?.sentence ?? ''
+  translationSolution.value = props.questionOfQuiz.translation?.translation ?? ''
   correctOrderSentences.value = props.questionOfQuiz.correctOrderSentences?.length
     ? [...props.questionOfQuiz.correctOrderSentences]
     : ['', '']
