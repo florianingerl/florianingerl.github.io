@@ -2,7 +2,7 @@
      Komponente eingebunden ist, und meldet ueber "cancel-clicked", wenn er
      geschlossen wird. -->
 <template>
-  <Teleport to="body">
+  <Teleport :to="teleportTo">
     <div
       ref="dialog"
       class="modal fade"
@@ -146,11 +146,17 @@ import MOAuthButtons from "@/components/molecules/MOAuthButtons.vue";
 import { useAuthStore } from "@/stores/auth";
 import { modalScrollSperreEntfernen } from "@/utils/modalScroll";
 
-const props = defineProps<{
-  // Wird von der Anmeldung nach dem Registrieren vorgegeben, damit die
-  // E-Mail-Adresse nicht noch einmal getippt werden muss.
-  email?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    // Wird von der Anmeldung nach dem Registrieren vorgegeben, damit die
+    // E-Mail-Adresse nicht noch einmal getippt werden muss.
+    email?: string
+    // Ziel des Teleports. Standard ist der body; im Vollbildmodus wird der
+    // Dialog in das Vollbild-Element teleportiert.
+    teleportTo?: string | HTMLElement
+  }>(),
+  { teleportTo: "body" }
+)
 
 const emit = defineEmits<{
   (e: 'logged-in'): void

@@ -1,6 +1,6 @@
 <template>
 
-  <Teleport to="body">
+  <Teleport :to="teleportTo">
 
   <div
 
@@ -486,15 +486,20 @@ const texte: Record<Lang, string> = {
 
 
 
-const props = defineProps<{
+const props = withDefaults(
+  defineProps<{
+    quiz: QuizName;
 
-  quiz: QuizName;
+    topic: Topic | string | undefined;
 
-  topic: Topic | string | undefined;
+    lg: Lang;
 
-  lg: Lang;
-
-}>();
+    // Ziel des Teleports. Standard ist der body; im Vollbildmodus wird der
+    // Dialog in das Vollbild-Element teleportiert.
+    teleportTo?: string | HTMLElement;
+  }>(),
+  { teleportTo: "body" }
+);
 
 
 

@@ -97,3 +97,27 @@ describe("VueLogin: Der body bleibt nach dem Entfernen des Modals scrollbar", ()
     wrapper.unmount();
   });
 });
+
+// Im Vollbildmodus liegt der body ausserhalb des angezeigten Bereichs. Der
+// Dialog muss deshalb in ein Ziel innerhalb des Vollbild-Elements wandern.
+describe("VueLogin: Teleport-Ziel", () => {
+  it("platziert das Modal im angegebenen Zielelement", async () => {
+    const ziel = document.createElement("div");
+    document.body.appendChild(ziel);
+
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const wrapper = mount(VueLogin, {
+      props: { teleportTo: ziel },
+      global: { plugins: [pinia, i18n] },
+      attachTo: document.body,
+    });
+    await nextTick();
+
+    expect(ziel.querySelector("#loginModal")).not.toBeNull();
+    expect(document.getElementById("loginModal")?.parentElement).toBe(ziel);
+
+    wrapper.unmount();
+    ziel.remove();
+  });
+});

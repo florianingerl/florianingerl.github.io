@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { nextTick } from "vue";
+import { defineComponent, nextTick } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import { http, HttpResponse } from "msw";
 import ToastEventBus, { type ToastMessage } from "primevue/toasteventbus";
@@ -11,6 +11,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useFilterStore } from "@/stores/filter";
 import type { Exercise, QuizName, School, Topic, User } from "@/types/quiz";
 import FilterComponent from "./FilterComponent.vue";
+import LoginToEditComponent from "./LoginToEditComponent.vue";
 import VueNewExercise from "./VueNewExercise.vue";
 import MSchoolChooser from "@/components/molecules/MSchoolChooser.vue";
 import MTopicChooser from "@/components/molecules/MTopicChooser.vue";
@@ -638,6 +639,58 @@ describe("OQuiz: Vollbildmodus", () => {
     await flushPromises();
 
     expect(wrapper.findComponent(OExercise).props("vollbild")).toBe(true);
+  });
+
+  it("teleportiert Dialoge im Vollbild in das Vollbild-Element", async () => {
+    Object.defineProperty(HTMLElement.prototype, "requestFullscreen", {
+      configurable: true,
+      writable: true,
+      value: vi.fn().mockResolvedValue(undefined),
+    });
+
+    // Platzhalter, der sich wie VueLogin in sein teleportTo-Ziel bewegt. So
+    // laesst sich pruefen, wohin der Dialog im Vollbild wandert.
+    const LoginStub = defineComponent({
+      name: "VueLogin",
+      props: {
+        teleportTo: { type: [String, Object], default: "body" },
+      },
+      template:
+        '<Teleport :to="teleportTo"><div class="login-stub"></div></Teleport>',
+    });
+
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const wrapper = mount(OQuiz, {
+      props: { quiz: QUIZ, lg: "en" },
+      global: {
+        plugins: [pinia, i18n],
+        // Teleport muss echt rendern, sonst landet der Dialog nicht im Ziel.
+        stubs: { teleport: false, VueLogin: LoginStub },
+      },
+      shallow: true,
+    });
+    await flushPromises();
+
+    await wrapper.get('[title="Fullscreen"]').trigger("click");
+    Object.defineProperty(document, "fullscreenElement", {
+      configurable: true,
+      get: () => wrapper.get("[data-quiz-root]").element,
+    });
+    document.dispatchEvent(new Event("fullscreenchange"));
+    await flushPromises();
+
+    // Der Login-Dialog wird ueber die Knopfleiste geoeffnet.
+    wrapper.findComponent(LoginToEditComponent).vm.$emit("login-clicked");
+    await flushPromises();
+
+    // Ziel fuer die Dialoge liegt innerhalb des Vollbild-Elements und der
+    // Login-Dialog landet tatsaechlich darin.
+    const ziel = wrapper
+      .get("[data-quiz-root]")
+      .element.querySelector(".quiz-dialoge");
+    expect(ziel).not.toBeNull();
+    expect(ziel!.querySelector(".login-stub")).not.toBeNull();
   });
 });
 

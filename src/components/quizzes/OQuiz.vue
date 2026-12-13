@@ -175,21 +175,33 @@
       />
     </div>     <!-- End of div formOpen-->     
 
+    <!-- Ziel fuer Dialoge im Vollbildmodus: Der Browser zeigt nur das
+         Vollbild-Element und dessen Kinder an. Dialoge muessen deshalb
+         innerhalb dieses Elements liegen. -->
+    <div ref="dialogZielVollbild" class="quiz-dialoge"></div>
+
   </div>
 
 
-  <!-- Here come the dialogs now-->
+  <!-- Ausserhalb des Vollbilds landen die Dialoge an ihrer bisherigen Stelle. -->
+  <div ref="dialogZielNormal"></div>
+
+  <!-- Here come the dialogs now. Sie werden je nach Modus in das passende
+       Ziel teleportiert (siehe dialogZiel/modalTeleportZiel im Skript). -->
+  <Teleport :to="dialogZiel">
     <VueExportToFacile
       v-if="exportOffen && darfExportieren && !props.quizId"
       :quiz="exportQuiz"
       :topic="aktuelle?.topic"
       :lg="lg"
+      :teleport-to="modalTeleportZiel"
       @cancel-clicked="exportOffen = false"
     />
 
     <!-- Ist ein Dialog offen, ist die restliche Oberflaeche unsichtbar. -->
     <VueSignUp
       v-else-if="dialog === 'signup'"
+      :teleport-to="modalTeleportZiel"
       @signed-up="nachRegistrierung"
       @cancel-clicked="dialog = null"
     />
@@ -197,6 +209,7 @@
     <VueLogin
       v-else-if="dialog === 'login'"
       :email="loginEmail"
+      :teleport-to="modalTeleportZiel"
       @logged-in="dialog = null"
       @cancel-clicked="dialog = null"
     />
@@ -216,12 +229,13 @@
       :schools="schulenFuerFilter"
       @cancel-clicked="dialog = null"
     />
+  </Teleport>
 
-   <!-- Kurzhinweis unten rechts, wenn das Aendern von Thema, Schule oder Typ
-         den Link in die Zwischenablage kopiert hat. -->
-    <div v-if="kopierHinweis" class="kopier-hinweis" role="status">
-      {{ kopierHinweis }}
-    </div>
+  <!-- Kurzhinweis unten rechts, wenn das Aendern von Thema, Schule oder Typ
+       den Link in die Zwischenablage kopiert hat. -->
+  <div v-if="kopierHinweis" class="kopier-hinweis" role="status">
+    {{ kopierHinweis }}
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -356,6 +370,22 @@ const exportOffen = ref(false);
 // fullscreenchange-Ereignis.
 const quizRoot = ref<HTMLElement | null>(null);
 const istVollbild = ref(false);
+
+// Ziele fuer die Dialoge. Im Vollbildmodus muessen sie innerhalb von quizRoot
+// liegen, sonst blendet der Browser sie aus. Normalerweise stehen sie an ihrer
+// bisherigen Stelle unterhalb des Quiz.
+const dialogZielVollbild = ref<HTMLElement | null>(null);
+const dialogZielNormal = ref<HTMLElement | null>(null);
+const dialogZiel = computed<HTMLElement | string>(() =>
+  istVollbild.value
+    ? dialogZielVollbild.value ?? "body"
+    : dialogZielNormal.value ?? "body"
+);
+// Bootstrap-Modals teleportieren selbst. Ausserhalb des Vollbilds bleiben sie
+// wie bisher am body, im Vollbild wandern sie in das Vollbild-Element.
+const modalTeleportZiel = computed<HTMLElement | string>(() =>
+  istVollbild.value ? dialogZielVollbild.value ?? "body" : "body"
+);
 
 async function vollbildUmschalten(): Promise<void> {
   const el = quizRoot.value;
@@ -1323,6 +1353,23 @@ async function loeschen(): Promise<void> {
 .quiz-vollbild:fullscreen {
   width: 100vw;
   height: 100vh;
+}
+
+/* Container fuer die Dialoge im Vollbild: nimmt die verbleibende Hoehe ein,
+   damit die Karten mittig Platz finden. */
+.quiz-vollbild .quiz-dialoge {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Bootstrap haengt den Backdrop an den body, der im Vollbild ausgeblendet ist.
+   Damit der Dialog trotzdem abgedunkelt wird, bekommt das Modal selbst einen
+   halbtransparenten Hintergrund. */
+.quiz-vollbild .modal {
+  background-color: rgba(0, 0, 0, 0.5);
 }
 
 .quiz-vollbild::backdrop {

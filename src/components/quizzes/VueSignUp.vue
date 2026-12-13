@@ -3,7 +3,7 @@
      geschlossen wird. Nach erfolgreicher Registrierung wird "signed-up"
      gemeldet, damit der Aufrufer den Login-Dialog zeigen kann. -->
 <template>
-  <Teleport to="body">
+  <Teleport :to="teleportTo">
     <div
       ref="dialog"
       class="modal fade"
@@ -180,6 +180,15 @@ import { useAuthStore } from "@/stores/auth";
 import { modalScrollSperreEntfernen } from "@/utils/modalScroll";
 import { Modal } from 'bootstrap'
 import { fehlerText } from '@/api'
+
+withDefaults(
+  defineProps<{
+    // Ziel des Teleports. Standard ist der body; im Vollbildmodus wird der
+    // Dialog in das Vollbild-Element teleportiert.
+    teleportTo?: string | HTMLElement
+  }>(),
+  { teleportTo: "body" }
+)
 
 interface SignUpForm {
   name: string
