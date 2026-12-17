@@ -21,6 +21,15 @@ import OQuiz from "./OQuiz.vue";
 
 const QUIZ: QuizName = "english";
 
+function mitErstellungsreihenfolge(): void {
+  const auth = useAuthStore();
+  auth.user = {
+    name: "Tester",
+    email: "tester@example.com",
+    quizSettings: { gapReadMode: "gap", exerciseOrder: "created" },
+  } as User;
+}
+
 // Eine neue Aufgabe, deren Thema es noch nicht gibt (also ohne _id).
 function neueAufgabe(themaTitel: string): Exercise {
   return {
@@ -168,6 +177,7 @@ describe("OQuiz: Aufgaben des Faches werden geladen und nach Umfang gefiltert", 
   async function mountQuiz() {
     const pinia = createPinia();
     setActivePinia(pinia);
+    mitErstellungsreihenfolge();
     const wrapper = mount(OQuiz, {
       props: { quiz: QUIZ, lg: "en" },
       global: {
@@ -1068,6 +1078,7 @@ describe("OQuiz: nach Aufgabentyp filtern", () => {
   async function mountQuiz() {
     const pinia = createPinia();
     setActivePinia(pinia);
+    mitErstellungsreihenfolge();
     const wrapper = mount(OQuiz, {
       props: { quiz: QUIZ, lg: "en" },
       global: {
@@ -1768,6 +1779,7 @@ describe("OQuiz: Navigation mit den Pfeiltasten", () => {
   async function mountQuiz() {
     const pinia = createPinia();
     setActivePinia(pinia);
+    mitErstellungsreihenfolge();
     const wrapper = mount(OQuiz, {
       props: { quiz: QUIZ, lg: "en" },
       global: {
@@ -2128,6 +2140,7 @@ describe("OQuiz: Themenfilter zeigt die Aufgaben der Unterthemen", () => {
   async function mountQuiz() {
     const pinia = createPinia();
     setActivePinia(pinia);
+    mitErstellungsreihenfolge();
     const wrapper = mount(OQuiz, {
       props: { quiz: QUIZ, lg: "en" },
       global: {
@@ -2277,7 +2290,10 @@ describe("OQuiz: Tutorial-Tab loescht das ganze Thema", () => {
     const pinia = createPinia();
     setActivePinia(pinia);
     const auth = useAuthStore();
-    auth.user = user;
+    auth.user = {
+      ...user,
+      quizSettings: { ...user.quizSettings, exerciseOrder: "created" },
+    };
 
     const wrapper = mount(OQuiz, {
       props: { quiz: QUIZ, lg: "en" },

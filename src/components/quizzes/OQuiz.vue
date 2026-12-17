@@ -267,6 +267,7 @@ import {
   deleteTopic,
   fehlerText,
   getExerciseScore,
+  getExerciseScores,
   getExercises,
   getExercisesBySubject,
   getQuiz,
@@ -290,8 +291,10 @@ import {
 import { findSubtreeIds } from "@/utils/topicTree";
 import { isExerciseType } from "@/utils/exerciseTypes";
 import { renderRichText } from "@/utils/richText";
+import { createRandomRanks, orderExercises } from "@/utils/exerciseOrder";
 import type {
   Exercise,
+  ExerciseOrder,
   ExerciseScoreResponse,
   Lang,
   Quiz,
@@ -360,6 +363,10 @@ const fehler = ref("");
 const i = ref(0);
 const scoreText = ref("");
 const scores = ref<Record<string, ExerciseScoreResponse>>({});
+const randomRanks = ref<Record<string, number>>({});
+const exerciseOrder = computed<ExerciseOrder>(
+  () => auth.user?.quizSettings?.exerciseOrder ?? "random",
+);
 const tab = ref<"exercise" | "tutorial">("exercise");
 const formOffen = ref(false);
 const editMode = ref(false);
@@ -657,8 +664,8 @@ const gefilterteThemenIds = computed<string[]>(() =>
   filter.value.topicId ? findSubtreeIds(topics.value, filter.value.topicId) : [],
 );
 
-const displayedQuestions = computed<Exercise[]>(() =>
-  questions.value.filter((q) => {
+const displayedQuestions = computed<Exercise[]>(() => {
+  const gefiltert = questions.value.filter((q) => {
     const f = filter.value;
     // Ohne bekannte Quiz-_id (z.B. noch nicht migrierte Daten) entfaellt die
     // Einschraenkung auf dieses Quiz, damit weiterhin Aufgaben zu sehen sind.
@@ -678,8 +685,14 @@ const displayedQuestions = computed<Exercise[]>(() =>
     )
       return false;
     return true;
-  })
-);
+  });
+  return orderExercises(
+    gefiltert,
+    exerciseOrder.value,
+    scores.value,
+    randomRanks.value,
+  );
+});
 
 const aktuelle = computed<Exercise | undefined>(
   () => displayedQuestions.value[i.value]
@@ -695,6 +708,30 @@ function wendeScoreAn(id: string, score: ExerciseScoreResponse): void {
     ex.correctlySolved = score.correctlySolved;
   }
 }
+
+async function ladeAlleScores(): Promise<void> {
+  if (exerciseOrder.value !== "neverTriedFirst" || !auth.angemeldet) return;
+  const ids = questions.value
+    .map((q) => q._id)
+    .filter((id): id is string => !!id);
+  if (ids.length === 0) return;
+  try {
+    Object.assign(scores.value, await getExerciseScores(ids));
+  } catch (e) {
+    console.warn("Scores konnten nicht geladen werden: " + (e as Error).message);
+  }
+}
+
+watch(
+  () => questions.value.map((q) => q._id).join("|"),
+  () => {
+    randomRanks.value = createRandomRanks(questions.value, randomRanks.value);
+  },
+);
+
+watch([exerciseOrder, () => auth.user?._id], () => {
+  void ladeAlleScores();
+});
 
 const aktuelleScore = computed<ExerciseScoreResponse>(() => {
   const ex = aktuelle.value;
@@ -1168,6 +1205,8 @@ onMounted(async () => {  // Eine auf der letzten Seite begonnene Anmeldung forts
     questions.value = subject.value
       ? await getExercisesBySubject(subject.value)
       : await getExercises(props.quiz);
+    randomRanks.value = createRandomRanks(questions.value);
+    await ladeAlleScores();
     console.log(questions.value);
   } catch (e) {
     fehler.value = `Fragen konnten nicht geladen werden (${(e as Error).message}). Läuft das Backend unter ${API_URL}?`;

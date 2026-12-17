@@ -8,7 +8,7 @@ import {
   updateUser,
 } from "@/api";
 import { getToken, setToken } from "@/authToken";
-import type { User } from "@/types/quiz";
+import type { ExerciseOrder, User } from "@/types/quiz";
 
 // Der Store haelt Token und Benutzer. Er wird von allen Quiz-Apps auf der
 // Seite benutzt, deshalb wird das Token auch im localStorage abgelegt (siehe
@@ -92,7 +92,10 @@ export const useAuthStore = defineStore("auth", () => {
   async function profilSpeichern(
     name: string,
     email?: string,
-    quizSettings?: { gapReadMode?: "gap" | "whole" },
+    quizSettings?: {
+      gapReadMode?: "gap" | "whole";
+      exerciseOrder?: ExerciseOrder;
+    },
   ): Promise<void> {
     const id = user.value?._id;
     if (!id) throw new Error("The user has no _id, so the profile can't be saved.");

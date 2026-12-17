@@ -66,6 +66,49 @@
           <h3 class="h6 fw-bold mt-4 mb-2">Settings for the quiz</h3>
 
           <div class="mb-3">
+            <label class="form-label fw-semibold">Exercise order</label>
+            <div class="form-check">
+              <input
+                id="order-never-tried"
+                v-model="exerciseOrder"
+                class="form-check-input"
+                type="radio"
+                value="neverTriedFirst"
+                :disabled="istAdmin"
+              />
+              <label class="form-check-label" for="order-never-tried">
+                Never tried first, then exercises with a wrong answer, then the others
+              </label>
+            </div>
+            <div class="form-check">
+              <input
+                id="order-random"
+                v-model="exerciseOrder"
+                class="form-check-input"
+                type="radio"
+                value="random"
+                :disabled="istAdmin"
+              />
+              <label class="form-check-label" for="order-random">
+                Random order
+              </label>
+            </div>
+            <div class="form-check">
+              <input
+                id="order-created"
+                v-model="exerciseOrder"
+                class="form-check-input"
+                type="radio"
+                value="created"
+                :disabled="istAdmin"
+              />
+              <label class="form-check-label" for="order-created">
+                Creation order
+              </label>
+            </div>
+          </div>
+
+          <div class="mb-3">
             <label class="form-label fw-semibold">Gap read mode</label>
             <div class="form-check">
               <input
@@ -149,6 +192,7 @@
 import { computed, ref, watch } from "vue";
 import { fehlerText } from "@/api";
 import { useAuthStore } from "@/stores/auth";
+import type { ExerciseOrder } from "@/types/quiz";
 
 const emit = defineEmits<{
   (e: "saved"): void
@@ -161,6 +205,9 @@ const auth = useAuthStore()
 const name = ref<string>(auth.user?.name ?? "");
 const email = ref<string>(auth.user?.email ?? "");
 const gapReadMode = ref<"gap" | "whole">(auth.user?.quizSettings?.gapReadMode ?? "gap");
+const exerciseOrder = ref<ExerciseOrder>(
+  auth.user?.quizSettings?.exerciseOrder ?? "random",
+);
 const isSaving = ref<boolean>(false);
 const fehler = ref<string>('');
 const successMessage = ref<string>('');
@@ -172,6 +219,7 @@ watch(
     name.value = neu?.name ?? "";
     email.value = neu?.email ?? "";
     gapReadMode.value = neu?.quizSettings?.gapReadMode ?? "gap";
+    exerciseOrder.value = neu?.quizSettings?.exerciseOrder ?? "random";
   },
   { deep: true }
 );
@@ -183,7 +231,8 @@ const geaendert = computed(() => {
   return (
     name.value !== (auth.user?.name ?? "") ||
     email.value !== (auth.user?.email ?? "") ||
-    gapReadMode.value !== (auth.user?.quizSettings?.gapReadMode ?? "gap")
+    gapReadMode.value !== (auth.user?.quizSettings?.gapReadMode ?? "gap") ||
+    exerciseOrder.value !== (auth.user?.quizSettings?.exerciseOrder ?? "random")
   );
 });
 
@@ -207,7 +256,10 @@ async function save(): Promise<void> {
   successMessage.value = "";
 
   try {
-    await auth.profilSpeichern(name.value, email.value, { gapReadMode: gapReadMode.value });
+    await auth.profilSpeichern(name.value, email.value, {
+      gapReadMode: gapReadMode.value,
+      exerciseOrder: exerciseOrder.value,
+    });
     if (email.value !== (auth.user?.email ?? "")) {
       successMessage.value = "Your profile has been saved. A verification email has been sent to your new address.";
     } else {

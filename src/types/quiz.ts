@@ -140,6 +140,8 @@ export interface Quiz {
   user?: string;
 }
 
+export type ExerciseOrder = "neverTriedFirst" | "random" | "created";
+
 // Angemeldeter Benutzer. Das Passwort schickt der Server nie mit.
 export interface User {
   _id?: string;
@@ -150,6 +152,7 @@ export interface User {
   emailVerified?: boolean;
   quizSettings?: {
     gapReadMode?: "gap" | "whole";
+    exerciseOrder?: ExerciseOrder;
   };
   createdAt?: string;
   updatedAt?: string;
@@ -207,6 +210,8 @@ export interface Exercise {
   // Nur zur Laufzeit im Browser: das geparste gapText mit den bereits
   // ausgefuellten Luecken. Wird nicht gespeichert.
   gaps?: Gap[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface ExerciseScoreResponse {

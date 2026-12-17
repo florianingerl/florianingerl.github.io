@@ -227,6 +227,21 @@ export async function getExerciseScore(id: string): Promise<ExerciseScoreRespons
   return r.data;
 }
 
+export async function getExerciseScores(
+  ids: string[],
+): Promise<Record<string, ExerciseScoreResponse>> {
+  const ergebnis: Record<string, ExerciseScoreResponse> = {};
+  const groesse = 200;
+  for (let start = 0; start < ids.length; start += groesse) {
+    const r = await client.get<Record<string, ExerciseScoreResponse>>(
+      "/api/exercise/scores",
+      { params: { ids: ids.slice(start, start + groesse).join(",") } },
+    );
+    Object.assign(ergebnis, r.data);
+  }
+  return ergebnis;
+}
+
 export async function recordExerciseScore(
   id: string,
   correct: boolean,
