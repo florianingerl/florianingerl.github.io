@@ -79,6 +79,18 @@
         </div>
 
         <div class="mb-3">
+          <label for="filter-origin" class="form-label fw-semibold">
+            Filter for exercise origin:
+          </label>
+
+          <select id="filter-origin" v-model="filter.origin" class="form-select">
+            <option value="handcrafted">Only handcrafted exercises</option>
+            <option value="ai">Only AI exercises</option>
+            <option value="both">Both</option>
+          </select>
+        </div>
+
+        <div class="mb-3">
           <label for="filter-school" class="form-label fw-semibold">
             Filter for school:
           </label>
@@ -190,7 +202,7 @@ const emit = defineEmits<{
 
 const auth = useAuthStore();
 const filterStore = useFilterStore();
-const filter = filterStore.filterFor(props.quiz);
+const filter = filterStore.filterFor(props.quiz, auth.token !== null);
 
 // Die eigene Adresse ist freundlicher als die technische Benutzer-ID.
 function creatorLabel(id: string): string {
@@ -198,7 +210,7 @@ function creatorLabel(id: string): string {
 }
 
 function resetClicked(): void {
-  filterStore.reset(props.quiz);
+  filterStore.reset(props.quiz, auth.token !== null);
 }
 </script>
 

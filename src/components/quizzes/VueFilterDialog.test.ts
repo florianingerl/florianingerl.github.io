@@ -1,6 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { describe, expect, it } from "vitest";
+import { useAuthStore } from "@/stores/auth";
 import { useFilterStore } from "@/stores/filter";
 import type { School, Topic } from "@/types/quiz";
 import VueFilterDialog from "./VueFilterDialog.vue";
@@ -15,9 +16,10 @@ const schulen: School[] = [
   { _id: "s2", name: "LMU Muenchen" },
 ];
 
-function mountDialog(schools: School[] = schulen) {
+function mountDialog(schools: School[] = schulen, loggedIn = false) {
   const pinia = createPinia();
   setActivePinia(pinia);
+  if (loggedIn) useAuthStore().token = "test-token";
   return mount(VueFilterDialog, {
     props: { quiz: "french", topics: themen, schools, creators: [] },
     global: { plugins: [pinia], stubs: { MTopicChooser: true } },
@@ -63,6 +65,7 @@ describe("VueFilterDialog: erweiterter Filter", () => {
       "Word order",
       "Programming",
       "Correct order",
+      "Translation",
     ]);
   });
 
@@ -84,6 +87,50 @@ describe("VueFilterDialog: erweiterter Filter", () => {
     await zuruecksetzen.trigger("click");
 
     expect(useFilterStore().filterFor("french").type).toBe("");
+  });
+
+  it("listet die drei Herkunftsoptionen", () => {
+    const wrapper = mountDialog();
+
+    expect(
+      wrapper.get("#filter-origin").findAll("option").map((o) => o.text()),
+    ).toEqual([
+      "Only handcrafted exercises",
+      "Only AI exercises",
+      "Both",
+    ]);
+  });
+
+  it("verwendet fuer Nicht-Angemeldete nur handgemachte Aufgaben", () => {
+    mountDialog();
+
+    expect(useFilterStore().filterFor("french").origin).toBe("handcrafted");
+  });
+
+  it("verwendet fuer Angemeldete beide Herkuenfte", () => {
+    mountDialog(schulen, true);
+
+    expect(useFilterStore().filterFor("french").origin).toBe("both");
+  });
+
+  it("schreibt die gewaehlte Herkunft in den Filter des Quiz", async () => {
+    const wrapper = mountDialog();
+
+    await wrapper.get("#filter-origin").setValue("ai");
+
+    expect(useFilterStore().filterFor("french").origin).toBe("ai");
+  });
+
+  it("setzt die Herkunft beim Zuruecksetzen auf handgemacht", async () => {
+    const wrapper = mountDialog();
+    await wrapper.get("#filter-origin").setValue("ai");
+
+    const zuruecksetzen = wrapper
+      .findAll("button")
+      .find((b) => b.text().trim() === "Reset filters")!;
+    await zuruecksetzen.trigger("click");
+
+    expect(useFilterStore().filterFor("french").origin).toBe("handcrafted");
   });
 
   it("meldet 'Close' an den Aufrufer", async () => {

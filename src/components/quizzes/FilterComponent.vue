@@ -27,6 +27,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { useAuthStore } from "@/stores/auth";
 import { useFilterStore } from "@/stores/filter";
 import type { School, Topic } from "@/types/quiz";
 import MTopicChooser from "@/components/molecules/MTopicChooser.vue";
@@ -46,10 +47,13 @@ const emit = defineEmits<{
   (e: "open-advanced-filter"): void;
 }>();
 
+const auth = useAuthStore();
 const filterStore = useFilterStore();
 // Derselbe Filter wie in OQuiz: Der Schluessel entscheidet, welcher Eintrag
 // im Store gemeint ist.
-const filter = computed(() => filterStore.filterFor(props.quiz));
+const filter = computed(() =>
+  filterStore.filterFor(props.quiz, auth.token !== null),
+);
 
 // Der Filter speichert den Schulnamen, die Auswahl arbeitet aber mit der _id.
 // Die Uebersetzung passiert hier ueber die Schulliste.

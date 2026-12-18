@@ -281,7 +281,7 @@ import {
   recordExerciseScore,
 } from "@/api";
 import { useAuthStore } from "@/stores/auth";
-import { useFilterStore } from "@/stores/filter";
+import { isExerciseOriginFilter, useFilterStore } from "@/stores/filter";
 import { bildGroesseImVollbild } from "@/utils/vollbild";
 import { showSuccessToast } from "@/utils/toast";
 import {
@@ -331,7 +331,9 @@ const loginEmail = ref<string>("");
 // einem Buch-Quizz dessen _id, sonst der Name des Website-Quizzes.
 const filterStore = useFilterStore();
 const quizSchluessel = ref<string>(props.quizId ?? props.quiz ?? "");
-const filter = computed(() => filterStore.filterFor(quizSchluessel.value));
+const filter = computed(() =>
+  filterStore.filterFor(quizSchluessel.value, auth.token !== null),
+);
 
 // Das geladene Quiz-Dokument. Bei einem Buch-Quizz steckt es hinter der quizId,
 // bei einem Website-Quizz wird es ueber sein Fach (props.quiz) nachgeschlagen.
@@ -679,6 +681,8 @@ const displayedQuestions = computed<Exercise[]>(() => {
     if (f.school && schulName(q) !== f.school) return false;
     if (f.type && q.type !== f.type) return false;
     if (f.creator && q.user !== f.creator) return false;
+    if (f.origin === "handcrafted" && q.handcrafted === false) return false;
+    if (f.origin === "ai" && q.handcrafted !== false) return false;
     if (
       f.word &&
       !suchTexte(q).some((s) => norm(s).includes(norm(f.word)))
@@ -942,6 +946,7 @@ watch(
     filter.value.school,
     filter.value.type,
     filter.value.creator,
+    filter.value.origin,
     filter.value.word,
     filter.value.caseSensitive,
   ],
@@ -1008,7 +1013,7 @@ function normalisiert(s: string): string {
 // Ein Link wie
 // "#franzoesisch?topic=verbesreflechi&school=9klasseGymnasiumBayern"
 // springt zum Quiz und waehlt dort schon Thema, Schule und Typ aus. Die
-// generischen Parameter topic/school/type gelten nur, wenn der Anker der URL
+// generischen Parameter topic/school/type/origin gelten nur, wenn der Anker der URL
 // zu diesem Quiz gehoert (siehe QUIZ_ANKER) - auf der Startseite stehen ja
 // mehrere Quize.
 function deepLinkAnwenden(): void {
@@ -1042,6 +1047,9 @@ function deepLinkAnwenden(): void {
 
   const typ = params.get("type");
   if (isExerciseType(typ)) filter.value.type = typ;
+
+  const herkunft = params.get("origin");
+  if (isExerciseOriginFilter(herkunft)) filter.value.origin = herkunft;
 }
 
 // Kopieren des Links in die Zwischenablage ---------------------------
@@ -1064,10 +1072,10 @@ onBeforeUnmount(() => {
 });
 
 // Der Link, den die Lehrkraft an die Schueler schicken kann:
-// "https://florianingerl.github.io/#franzoesisch?topic=...&school=...&type=...".
+// "https://florianingerl.github.io/#franzoesisch?topic=...&school=...&type=...&origin=...".
 // Ohne Website-Quiz (z.B. Buch-Quizz) gibt es keinen Anker und damit keinen
-// Link. Ohne Thema, Schule und Typ gibt es keinen Link zur Auswahl - dann
-// wird auch nichts kopiert und kein Hinweis gezeigt.
+// Link. Die Herkunft ist immer enthalten, damit die Filterung beim Empfaenger
+// gleich bleibt.
 function teilbarerLink(): string | undefined {
   if (!props.quiz) return undefined;
   const anker = QUIZ_ANKER[props.quiz];
@@ -1083,6 +1091,7 @@ function teilbarerLink(): string | undefined {
     teile.push(`school=${encodeURIComponent(filter.value.school)}`);
   if (filter.value.type)
     teile.push(`type=${encodeURIComponent(filter.value.type)}`);
+  teile.push(`origin=${encodeURIComponent(filter.value.origin)}`);
   if (teile.length === 0) return undefined;
 
   const grund = `${window.location.origin}${window.location.pathname}#${anker}`;
@@ -1090,8 +1099,8 @@ function teilbarerLink(): string | undefined {
 }
 
 // Der Anker-Teil der Adresse (ohne Domain/Pfad), passend zum gerade
-// bearbeiteten Quiz: "#franzoesisch?topic=...&school=...&type=...". Ist
-// weder Thema noch Schule noch Typ gewaehlt, bleibt nur "#franzoesisch".
+// bearbeiteten Quiz: "#franzoesisch?topic=...&school=...&type=...&origin=...". Ist
+// weder Thema noch Schule noch Typ gewaehlt, bleibt "#franzoesisch?origin=...".
 function ankerMitParametern(): string | undefined {
   if (!props.quiz) return undefined;
   const anker = QUIZ_ANKER[props.quiz];
@@ -1107,6 +1116,7 @@ function ankerMitParametern(): string | undefined {
     teile.push(`school=${encodeURIComponent(filter.value.school)}`);
   if (filter.value.type)
     teile.push(`type=${encodeURIComponent(filter.value.type)}`);
+  teile.push(`origin=${encodeURIComponent(filter.value.origin)}`);
 
   return teile.length === 0 ? `#${anker}` : `#${anker}?${teile.join("&")}`;
 }
@@ -1185,16 +1195,18 @@ onMounted(async () => {  // Eine auf der letzten Seite begonnene Anmeldung forts
   deepLinkAnwenden();
 
   // Erst nach dem Laden und nach dem Deep-Link beginnt das Kopieren: Bei
-  // jeder Aenderung von Thema, Schule oder Typ (ausser der Auswahl "alle")
-  // geht der passende Link in die Zwischenablage und der Hinweis erscheint.
-  // Ausserdem wird die Adresse zurueckgeschrieben, damit sie immer einen
-  // teilbaren Link zeigt.
+  // jeder Aenderung von Thema, Schule, Typ oder Herkunft geht der passende
+  // Link in die Zwischenablage und der Hinweis erscheint. Ausserdem wird die
+  // Adresse zurueckgeschrieben, damit sie immer einen teilbaren Link zeigt.
   watch(
-    () => [filter.value.topicId, filter.value.school, filter.value.type],
+    () => [
+      filter.value.topicId,
+      filter.value.school,
+      filter.value.type,
+      filter.value.origin,
+    ],
     () => {
       schreibeAdresseZurueck();
-      if (!filter.value.topicId && !filter.value.school && !filter.value.type)
-        return;
       linkAufKopierablage();
     }
   );
@@ -1241,6 +1253,7 @@ function oeffneFormular(bearbeiten: boolean): void {
 async function gespeichert(ex: Exercise): Promise<void> {
   console.log("Exercise to be inserted:");
   console.log(ex);
+  ex.handcrafted = true;
 
   // Ein neues Thema (noch ohne _id) wird zuerst angelegt. Erst danach kann die
   // Aufgabe mit der _id des Themas gespeichert werden.
@@ -1275,7 +1288,7 @@ async function gespeichert(ex: Exercise): Promise<void> {
     const gewaehltesThema = filter.value.topicId;
 
     // Filter aufheben, kurz warten (der Watcher springt auf 0) und dann zur gespeicherten Frage springen
-    filterStore.reset(quizSchluessel.value);
+    filterStore.reset(quizSchluessel.value, auth.token !== null);
 
     // Wurde ein neues Thema angelegt, die Themenliste erneut aus der Datenbank
     // laden, damit das neue Thema im Filter-Dropdown erscheint. Es steht am

@@ -203,6 +203,7 @@ export interface Exercise {
   // _id des Benutzers, der die Aufgabe angelegt hat. Der Server setzt das beim
   // Speichern selbst, es kann also nicht veraendert werden.
   user?: string;
+  handcrafted?: boolean;
   // Nur Zur Laufzeit im Browser gesetzt. Wird nicht gespeichert.
   correctlyAnswered?: boolean;
   tried?: number;

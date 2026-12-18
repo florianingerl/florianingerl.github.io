@@ -1191,6 +1191,20 @@ describe("OQuiz: Deep-Link waehlt Thema, Schule und Typ", () => {
     expect(useFilterStore().filterFor("q1").type).toBe("multipleChoice");
   });
 
+  it("waehlt die Aufgabenherkunft aus dem Link aus", async () => {
+    window.location.hash = "#englisch?origin=ai";
+    await mountQuiz();
+
+    expect(useFilterStore().filterFor("q1").origin).toBe("ai");
+  });
+
+  it("ignoriert eine unbekannte Aufgabenherkunft im Link", async () => {
+    window.location.hash = "#englisch?origin=unbekannt";
+    await mountQuiz();
+
+    expect(useFilterStore().filterFor("q1").origin).toBe("handcrafted");
+  });
+
   it("ignoriert einen unbekannten Aufgabentyp im Link", async () => {
     window.location.hash = "#englisch?type=unbekannt";
     await mountQuiz();
@@ -1346,7 +1360,8 @@ describe("OQuiz: Link wird beim Aendern von Thema/Schule/Typ kopiert", () => {
 
   // Der erwartete Link baut auf der URL der jsdom-Umgebung auf.
   function erwarteterLink(params: string): string {
-    return `${window.location.origin}${window.location.pathname}#englisch?${params}`;
+    const teile = params ? [params, "origin=handcrafted"] : ["origin=handcrafted"];
+    return `${window.location.origin}${window.location.pathname}#englisch?${teile.join("&")}`;
   }
 
   it("kopiert den Link zum Thema und zeigt den Hinweis", async () => {
@@ -1411,13 +1426,10 @@ describe("OQuiz: Link wird beim Aendern von Thema/Schule/Typ kopiert", () => {
     expect(wrapper.find(".kopier-hinweis").exists()).toBe(false);
   });
 
-  it("kopiert nichts und zeigt keinen Hinweis, wenn Thema, Schule und Typ leer bleiben", async () => {
+  it("kopiert den Link mit der Herkunft, auch wenn alle anderen Filter leer sind", async () => {
     const wrapper = await mountQuiz();
     const filterStore = useFilterStore();
 
-    // Erst eine Auswahl (Hinweis erscheint), dann zurueck auf "alle":
-    // dadurch entsteht weder ein neuer Link noch ein neuer Hinweis.
-    // Die Nettwerk-Abfragen laufen bei echten Timern, die Zeit danach nicht.
     vi.useFakeTimers();
     filterStore.filterFor("q1").school = "9.Klasse Gymnasium Bayern";
     await nextTick();
@@ -1432,8 +1444,9 @@ describe("OQuiz: Link wird beim Aendern von Thema/Schule/Typ kopiert", () => {
     filterStore.filterFor("q1").school = "";
     await nextTick();
     await nextTick();
-    expect(writeText).toHaveBeenCalledTimes(1);
-    expect(wrapper.find(".kopier-hinweis").exists()).toBe(false);
+    expect(writeText).toHaveBeenCalledTimes(2);
+    expect(writeText).toHaveBeenLastCalledWith(erwarteterLink(""));
+    expect(wrapper.find(".kopier-hinweis").exists()).toBe(true);
   });
 
   it("kopiert beim Oeffnen einer Seite mit Deep-Link nicht", async () => {
@@ -1500,7 +1513,7 @@ describe("OQuiz: Adresse wird beim Aendern von Thema/Schule/Typ zurueckgeschrieb
     await flushPromises();
 
     expect(window.location.hash).toBe(
-      "#englisch?topic=Verbes%20reflechi"
+      "#englisch?topic=Verbes%20reflechi&origin=handcrafted"
     );
   });
 
@@ -1511,7 +1524,9 @@ describe("OQuiz: Adresse wird beim Aendern von Thema/Schule/Typ zurueckgeschrieb
     filterStore.filterFor("q1").type = "multipleChoice";
     await flushPromises();
 
-    expect(window.location.hash).toBe("#englisch?type=multipleChoice");
+    expect(window.location.hash).toBe(
+      "#englisch?type=multipleChoice&origin=handcrafted"
+    );
   });
 
   it("schreibt Thema und Schule gemeinsam, korrekt kodiert", async () => {
@@ -1524,7 +1539,7 @@ describe("OQuiz: Adresse wird beim Aendern von Thema/Schule/Typ zurueckgeschrieb
     await flushPromises();
 
     expect(window.location.hash).toBe(
-      "#englisch?topic=Verbes%20reflechi&school=9.Klasse%20Gymnasium%20Bayern"
+      "#englisch?topic=Verbes%20reflechi&school=9.Klasse%20Gymnasium%20Bayern&origin=handcrafted"
     );
   });
 
@@ -1540,7 +1555,7 @@ describe("OQuiz: Adresse wird beim Aendern von Thema/Schule/Typ zurueckgeschrieb
     await flushPromises();
 
     expect(window.location.hash).toBe(
-      "#englisch?topic=Verbes%20reflechi&school=9.Klasse%20Gymnasium%20Bayern&type=gapText"
+      "#englisch?topic=Verbes%20reflechi&school=9.Klasse%20Gymnasium%20Bayern&type=gapText&origin=handcrafted"
     );
   });
 
@@ -1553,7 +1568,7 @@ describe("OQuiz: Adresse wird beim Aendern von Thema/Schule/Typ zurueckgeschrieb
     filterStore.filterFor("q1").topicId = "";
     await flushPromises();
 
-    expect(window.location.hash).toBe("#englisch");
+    expect(window.location.hash).toBe("#englisch?origin=handcrafted");
   });
 
   it("entfernt den Typ wieder, wenn 'All types' gewaehlt wird", async () => {
@@ -1562,11 +1577,11 @@ describe("OQuiz: Adresse wird beim Aendern von Thema/Schule/Typ zurueckgeschrieb
 
     filterStore.filterFor("q1").type = "gapText";
     await flushPromises();
-    expect(window.location.hash).toBe("#englisch?type=gapText");
+    expect(window.location.hash).toBe("#englisch?type=gapText&origin=handcrafted");
 
     filterStore.filterFor("q1").type = "";
     await flushPromises();
-    expect(window.location.hash).toBe("#englisch");
+    expect(window.location.hash).toBe("#englisch?origin=handcrafted");
   });
 
   it("wechselt den Anker auf das gerade bearbeitete Quiz", async () => {
@@ -1579,7 +1594,7 @@ describe("OQuiz: Adresse wird beim Aendern von Thema/Schule/Typ zurueckgeschrieb
     await flushPromises();
 
     expect(window.location.hash).toBe(
-      "#englisch?topic=Verbes%20reflechi"
+      "#englisch?topic=Verbes%20reflechi&origin=handcrafted"
     );
   });
 
@@ -1597,7 +1612,7 @@ describe("OQuiz: Adresse wird beim Aendern von Thema/Schule/Typ zurueckgeschrieb
 
     expect(window.location.search).toBe("?lang=fr");
     expect(window.location.hash).toBe(
-      "#englisch?school=9.Klasse%20Gymnasium%20Bayern"
+      "#englisch?school=9.Klasse%20Gymnasium%20Bayern&origin=handcrafted"
     );
     window.history.replaceState({}, "", window.location.pathname);
   });
