@@ -28,6 +28,7 @@
 import { computed, ref } from "vue";
 import type { Exercise, Lang } from "@/types/quiz";
 import { renderRichText } from "@/utils/richText";
+import { spreche, stoppeSprechen } from "@/utils/speech";
 import MExerciseFeedback from "../molecules/MExerciseFeedback.vue";
 
 const props = defineProps<{
@@ -66,6 +67,11 @@ function istRichtig(): boolean {
   return loesung !== "" && norm(t.guess ?? "") === loesung;
 }
 
+function loesungVorlesen(): void {
+  const loesung = props.exercise.translation?.translation;
+  if (loesung) spreche(loesung, props.lg);
+}
+
 function beiEingabe(event: Event): void {
   const input = event.target;
   if (!(input instanceof HTMLInputElement)) return;
@@ -75,6 +81,7 @@ function beiEingabe(event: Event): void {
 
   if (istRichtig() && props.exercise.correctlyAnswered !== true) {
     props.exercise.correctlyAnswered = true;
+    loesungVorlesen();
     emit("answered-event");
     emit("validated-event", { correct: true });
   }
@@ -82,11 +89,13 @@ function beiEingabe(event: Event): void {
 
 function validate(): void {
   props.exercise.correctlyAnswered = istRichtig();
+  if (props.exercise.correctlyAnswered) loesungVorlesen();
   emit("answered-event");
   emit("validated-event", { correct: props.exercise.correctlyAnswered });
 }
 
 function retry(): void {
+  stoppeSprechen();
   showSolutionWasClicked.value = false;
   props.exercise.correctlyAnswered = undefined;
   if (props.exercise.translation) props.exercise.translation.guess = undefined;
@@ -100,6 +109,7 @@ function showSolution(): void {
   t.guess = t.translation;
   if (props.exercise.correctlyAnswered === undefined)
     props.exercise.correctlyAnswered = false;
+  loesungVorlesen();
   emit("answered-event");
 }
 </script>
