@@ -321,6 +321,30 @@ describe("Refund section with alternative proof", () => {
       }
     }
   });
+
+  it("adds own-effort and evidence subpoints only for all-or-nothing in all languages", () => {
+    const subpointTerms = {
+      de: ["2.1. Nachweis des eigenen Aufwands", "2.2. Bilder von der Einsicht oder ein Gedächtnisprotokoll", "Quiz-Übungen", "15 Minuten"],
+      en: ["2.1. Proof of own effort", "2.2. Pictures from the exam inspection or a memory record", "quiz exercises", "15 minutes"],
+      fr: ["2.1. Preuve de l'effort personnel", "2.2. Photos de la consultation des copies ou compte rendu de mémoire", "exercices de type quiz", "15 minutes"],
+      es: ["2.1. Prueba del esfuerzo propio", "2.2. Fotos de la revisión del examen o un informe de memoria", "ejercicios de tipo quiz", "15 minutos"],
+      it: ["2.1. Prova dell'impegno personale", "2.2. Foto della consultazione della prova o un resoconto a memoria", "esercizi di tipo quiz", "15 minuti"],
+    } as const;
+
+    for (const lang of ["de", "en", "fr", "es", "it"] as const) {
+      const aonText = buildContract(lang, dummyFields(), "allOrNothing").map((b) => b.text).join("\n");
+      const fhText = buildContract(lang, { ...dummyFields(), price: computeFourHourPrice().price }, "fourHourBonus").map((b) => b.text).join("\n");
+      for (const term of subpointTerms[lang]) {
+        expect(aonText, `${lang}/allOrNothing: ${term}`).toContain(term);
+        expect(fhText, `${lang}/fourHourBonus: ${term}`).not.toContain(term);
+      }
+      // structure markers
+      expect((aonText.match(/2\.1\./g) || []).length).toBeGreaterThanOrEqual(1);
+      expect((aonText.match(/2\.2\./g) || []).length).toBeGreaterThanOrEqual(1);
+      expect(fhText).not.toContain("2.1.");
+      expect(fhText).not.toContain("2.2.");
+    }
+  });
 });
 
 describe("downloadBlob: Oeffnen & stilles Speichern ohne Dialog", () => {
