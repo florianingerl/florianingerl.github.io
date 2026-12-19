@@ -322,13 +322,29 @@ describe("Refund section with alternative proof", () => {
     }
   });
 
-  it("adds own-effort and evidence subpoints only for all-or-nothing in all languages", () => {
+  it("adds evidence first and own effort second only for all-or-nothing in all languages", () => {
     const subpointTerms = {
-      de: ["2.1. Nachweis des eigenen Aufwands", "2.2. Bilder von der Einsicht oder ein Gedächtnisprotokoll", "Quiz-Übungen", "15 Minuten"],
-      en: ["2.1. Proof of own effort", "2.2. Pictures from the exam inspection or a memory record", "quiz exercises", "15 minutes"],
-      fr: ["2.1. Preuve de l'effort personnel", "2.2. Photos de la consultation des copies ou compte rendu de mémoire", "exercices de type quiz", "15 minutes"],
-      es: ["2.1. Prueba del esfuerzo propio", "2.2. Fotos de la revisión del examen o un informe de memoria", "ejercicios de tipo quiz", "15 minutos"],
-      it: ["2.1. Prova dell'impegno personale", "2.2. Foto della consultazione della prova o un resoconto a memoria", "esercizi di tipo quiz", "15 minuti"],
+      de: ["2.1. Bilder von der Einsicht oder ein Gedächtnisprotokoll", "2.2. Nachweis des eigenen Aufwandes", "Quiz-Übungen", "15 Minuten"],
+      en: ["2.1. Pictures from the exam inspection or a memory record", "2.2. Proof of own effort", "quiz exercises", "15 minutes"],
+      fr: ["2.1. Photos de la consultation des copies ou compte rendu de mémoire", "2.2. Preuve de l'effort personnel", "exercices de type quiz", "15 minutes"],
+      es: ["2.1. Fotos de la revisión del examen o un informe de memoria", "2.2. Prueba del esfuerzo propio", "ejercicios de tipo quiz", "15 minutos"],
+      it: ["2.1. Foto della consultazione della prova o un resoconto a memoria", "2.2. Prova dell'impegno personale", "esercizi di tipo quiz", "15 minuti"],
+    } as const;
+
+    const extremeCaseTerms = {
+      de: "Im Extremfall, wenn ich bei dir weder einen Lernfortschritt noch viel eigenen Aufwand wahrnehme",
+      en: "In extreme cases, if I notice neither any progress in your learning nor much effort on your part",
+      fr: "Dans un cas extrême, si je ne constate chez toi ni progrès dans l'apprentissage ni beaucoup d'efforts personnels",
+      es: "En un caso extremo, si no observo en ti ni avances en el aprendizaje ni mucho esfuerzo propio",
+      it: "In un caso estremo, se non noto in te né progressi nell'apprendimento né molto impegno personale",
+    } as const;
+
+    const ownEffortRestTerms = {
+      de: "Nach einem Treffen kann ich dir jederzeit Übungen geben",
+      en: "After a meeting, I can always give you exercises",
+      fr: "Après une séance, je peux toujours te donner des exercices",
+      es: "Después de una reunión, siempre puedo darte ejercicios",
+      it: "Dopo un incontro, posso sempre darti esercizi",
     } as const;
 
     for (const lang of ["de", "en", "fr", "es", "it"] as const) {
@@ -338,6 +354,18 @@ describe("Refund section with alternative proof", () => {
         expect(aonText, `${lang}/allOrNothing: ${term}`).toContain(term);
         expect(fhText, `${lang}/fourHourBonus: ${term}`).not.toContain(term);
       }
+
+      const evidenceIndex = aonText.indexOf(subpointTerms[lang][0]);
+      const ownEffortIndex = aonText.indexOf(subpointTerms[lang][1]);
+      const extremeCaseIndex = aonText.indexOf(extremeCaseTerms[lang]);
+      const ownEffortRestIndex = aonText.indexOf(ownEffortRestTerms[lang]);
+
+      expect(evidenceIndex, `${lang}/allOrNothing: evidence heading`).toBeGreaterThan(-1);
+      expect(ownEffortIndex, `${lang}/allOrNothing: own effort heading`).toBeGreaterThan(evidenceIndex);
+      expect(extremeCaseIndex, `${lang}/allOrNothing: extreme case intro`).toBeGreaterThan(ownEffortIndex);
+      expect(ownEffortRestIndex, `${lang}/allOrNothing: own effort rest`).toBeGreaterThan(extremeCaseIndex);
+      expect(fhText, `${lang}/fourHourBonus: extreme case`).not.toContain(extremeCaseTerms[lang]);
+
       // structure markers
       expect((aonText.match(/2\.1\./g) || []).length).toBeGreaterThanOrEqual(1);
       expect((aonText.match(/2\.2\./g) || []).length).toBeGreaterThanOrEqual(1);
