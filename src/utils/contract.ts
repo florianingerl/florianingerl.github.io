@@ -190,16 +190,13 @@ function sigSchueler(f: ContractFields): ContractBlock[] {
 interface RefundContent {
   heading: string;
   lead: string;
-  memoryFull: string;
-  memoryShort: string;
-  equivalent: string;
   deadline: string;
-  deadlineItem: (memoryShort: string) => string;
+  deadlineItem: string;
   intro: {
-    allOrNothing: (goal: string, memoryFull: string, deadline: string) => string;
-    fourHourBonus: (goal: string, memoryFull: string, deadline: string) => string;
+    allOrNothing: (goal: string, deadline: string) => string;
+    fourHourBonus: (goal: string, deadline: string) => string;
   };
-  items: (goal: string, memoryFull: string, memoryShort: string, equivalent: string) => string[];
+  items: (goal: string) => string[];
   allOrNothingOwnEffortHeading: string;
   allOrNothingOwnEffortParas: string[];
   allOrNothingEvidenceHeading: string;
@@ -209,35 +206,29 @@ const REFUND_CONTENT: Record<AppLocale, RefundContent> = {
   de: {
     heading: "2. Rückzahlung",
     lead: "Insbesondere ist das Geld fällig und wird nicht zurückgezahlt, wenn:",
-    memoryFull:
-      "ein Gedächtnisprotokoll der Prüfungsaufgaben und deine Einschätzung, was bei der Vorbereitung und in der Prüfung schiefgelaufen ist",
-    memoryShort: "Gedächtnisprotokoll",
-    equivalent: "oder auf dem gleichwertigen Nachweis",
     deadline: " innerhalb eines Monats (30 Tage) nach der Einsicht",
-    deadlineItem: (memoryShort) =>
-      `du lieferst die Bilder von der Einsicht oder dein ${memoryShort} nicht innerhalb eines Monats (30 Tage) nach der Einsicht;`,
+    deadlineItem:
+      "du lieferst die Bilder von der Einsicht nicht innerhalb eines Monats (30 Tage) nach der Einsicht;",
     intro: {
-      allOrNothing: (goal, memoryFull, deadline) =>
+      allOrNothing: (goal, deadline) =>
         `Nur in einem einzigen Fall bin ich verpflichtet, dir das ganze Geld zurückzuzahlen: Du zeigst mir ` +
         `Bilder der korrigierten Prüfung mit dem nicht erreichten Ziel (**${goal}**) aus der Einsicht${deadline}. ` +
-        `Falls in der Einsicht keine Fotografien erlaubt sind, kannst du mir auch einen anderen Nachweis, ` +
-        `dass du nicht bestanden hast, sowie ${memoryFull} schicken.`,
-      fourHourBonus: (goal, memoryFull, deadline) =>
+        `Ohne diese Bilder gibt es keine Rückzahlung.`,
+      fourHourBonus: (goal, deadline) =>
         `Ich erstatte dir 6 Euro pro Stunde nur in dem folgenden Fall zurück: Du zeigst mir Bilder der ` +
-        `korrigierten Prüfung mit dem nicht erreichten Ziel (**${goal}**) aus der Einsicht${deadline}. Falls in der ` +
-        `Einsicht keine Fotografien erlaubt sind, kannst du mir auch einen anderen Nachweis, dass du ` +
-        `nicht bestanden hast, sowie ${memoryFull} schicken.`,
+        `korrigierten Prüfung mit dem nicht erreichten Ziel (**${goal}**) aus der Einsicht${deadline}. ` +
+        `Ohne diese Bilder gibt es keine Rückzahlung.`,
     },
-    items: (goal, memoryFull, memoryShort, equivalent) => [
+    items: (goal) => [
       "du aus irgendeinem Grund (Krankheit etc.) nicht zur Prüfung antrittst;",
-      `du die Prüfung schreibst, dein Ziel (**${goal}**) nicht erreichst und dann weder Bilder von der ` +
-        `Einsicht lieferst noch mir ${memoryFull} schickst;`,
-      `auf den Bildern der korrigierten Prüfung ${equivalent} das Datum, der Name, die Note oder die ` +
+      `du die Prüfung schreibst, dein Ziel (**${goal}**) nicht erreichst und mir keine Bilder von der ` +
+        `Einsicht lieferst;`,
+      `auf den Bildern der korrigierten Prüfung das Datum, der Name, die Note oder die ` +
         `Schule/Hochschule/Universität nicht sichtbar sind, sodass es sich um eine andere Prüfung ` +
         `handeln könnte;`,
-      `die Bilder von der Einsicht oder dein ${memoryShort} nicht zeigen, dass du versucht hast, die ` +
-        `Aufgaben zu lösen (d. h. es ist nicht möglich, sich krank zur Prüfung zu schleppen, nur den ` +
-        `Namen darauf zu schreiben und dann Bilder leerer Seiten zu schicken).`,
+      `die Bilder von der Einsicht nicht zeigen, dass du versucht hast, die Aufgaben zu lösen ` +
+        `(d. h. es ist nicht möglich, sich krank zur Prüfung zu schleppen, nur den Namen darauf zu ` +
+        `schreiben und dann Bilder leerer Seiten zu schicken).`,
     ],
     allOrNothingOwnEffortHeading: "2.2. Nachweis des eigenen Aufwandes",
     allOrNothingOwnEffortParas: [
@@ -245,39 +236,33 @@ const REFUND_CONTENT: Record<AppLocale, RefundContent> = {
       "Nach einem Treffen kann ich dir jederzeit Übungen geben, die du selbst löst. Wenn du diese Übungen nicht selbst löst, bekommst du am Ende weder das Geld zurück noch eine weitere Nachhilfestunde.",
       "Die Übungen müssen Quiz-Übungen mit Lösungen von meiner Website sein und ich muss sie selbst in 15 Minuten lösen können (also leichte Übungen, die man auswendig lernen kann).",
     ],
-    allOrNothingEvidenceHeading: "2.1. Bilder von der Einsicht oder ein Gedächtnisprotokoll",
+    allOrNothingEvidenceHeading: "2.1. Bilder von der Einsicht",
   },
   en: {
     heading: "2. Refund",
     lead: "In particular, the money is due and will not be refunded if:",
-    memoryFull:
-      "a written record from memory of the exam questions and your view of what went wrong in our preparation and during the exam",
-    memoryShort: "written record from memory",
-    equivalent: "(or the equivalent proof)",
     deadline: " within one month (30 days) after the inspection took place",
-    deadlineItem: (memoryShort) =>
-      `you don't provide the pictures from the inspection or your ${memoryShort} within one month (30 days) after the inspection took place;`,
+    deadlineItem:
+      "you don't provide the pictures from the inspection within one month (30 days) after the inspection took place;",
     intro: {
-      allOrNothing: (goal, memoryFull, deadline) =>
+      allOrNothing: (goal, deadline) =>
         `Only in one single case am I obliged to refund the whole amount: you show me pictures of the ` +
-        `corrected exam with the goal not reached (**${goal}**) from the exam inspection${deadline}. Should taking ` +
-        `pictures in the inspection not be allowed, you can also send me another proof that you didn't ` +
-        `pass and ${memoryFull}.`,
-      fourHourBonus: (goal, memoryFull, deadline) =>
+        `corrected exam with the goal not reached (**${goal}**) from the exam inspection${deadline}. ` +
+        `Without these pictures there is no refund.`,
+      fourHourBonus: (goal, deadline) =>
         `I will refund 6 euros per lesson only in the following case: you show me pictures of the ` +
-        `corrected exam with the goal not reached (**${goal}**) from the exam inspection${deadline}. Should taking ` +
-        `pictures in the inspection not be allowed, you can also send me another proof that you didn't ` +
-        `pass and ${memoryFull}.`,
+        `corrected exam with the goal not reached (**${goal}**) from the exam inspection${deadline}. ` +
+        `Without these pictures there is no refund.`,
     },
-    items: (goal, memoryFull, memoryShort, equivalent) => [
+    items: (goal) => [
       "you do not sit the exam for any reason (illness, etc.);",
-      `you sit the exam, do not reach your goal (**${goal}**) and then neither provide pictures from ` +
-        `the inspection nor send me ${memoryFull};`,
+      `you sit the exam, do not reach your goal (**${goal}**) and then do not provide any pictures ` +
+        `from the inspection;`,
       `the date, the name, the grade or the school/college/university are not visible on the pictures ` +
-        `of the corrected exam ${equivalent}, so that it could be a different exam;`,
-      `the pictures from the inspection or your ${memoryShort} do not show that you tried to solve the ` +
-        `tasks (that is, it is not possible to drag yourself to the exam while ill, only write your name ` +
-        `on it and then send pictures of blank pages).`,
+        `of the corrected exam, so that it could be a different exam;`,
+      `the pictures from the inspection do not show that you tried to solve the tasks (that is, it is ` +
+        `not possible to drag yourself to the exam while ill, only write your name on it and then send ` +
+        `pictures of blank pages).`,
     ],
     allOrNothingOwnEffortHeading: "2.2. Proof of own effort",
     allOrNothingOwnEffortParas: [
@@ -285,39 +270,33 @@ const REFUND_CONTENT: Record<AppLocale, RefundContent> = {
       "After a meeting, I can always give you exercises to solve yourself. If you don't solve these exercises yourself, you will neither get the money back in the end nor receive another private tuition session.",
       "The exercises must be quiz exercises with solutions from my website and I need to be able to solve them myself in 15 minutes (so easy exercises that can be learned by heart).",
     ],
-    allOrNothingEvidenceHeading: "2.1. Pictures from the exam inspection or a memory record",
+    allOrNothingEvidenceHeading: "2.1. Pictures from the exam inspection",
   },
   fr: {
     heading: "2. Remboursement",
     lead: "En particulier, l'argent est dû et ne sera pas remboursé si :",
-    memoryFull:
-      "un compte rendu des exercices de l'examen rédigé de mémoire et ton avis sur ce qui a mal tourné dans notre préparation et pendant l'examen",
-    memoryShort: "ton compte rendu rédigé de mémoire",
-    equivalent: "(ou la preuve équivalente)",
     deadline: " dans un délai d'un mois (30 jours) après la consultation des copies",
-    deadlineItem: (memoryShort) =>
-      `tu ne fournis pas les photos de la consultation ou ${memoryShort} dans un délai d'un mois (30 jours) après la consultation des copies ;`,
+    deadlineItem:
+      "tu ne fournis pas les photos de la consultation dans un délai d'un mois (30 jours) après la consultation des copies ;",
     intro: {
-      allOrNothing: (goal, memoryFull, deadline) =>
+      allOrNothing: (goal, deadline) =>
         `Dans un seul cas je suis obligé de rembourser la totalité du montant : tu me montres les photos ` +
         `de la copie corrigée avec l'objectif non atteint (**${goal}**) prises lors de la consultation ` +
-        `des copies${deadline}. Si la prise de photos n'est pas autorisée lors de la consultation, tu peux aussi ` +
-        `m'envoyer une autre preuve que tu n'as pas réussi ainsi que ${memoryFull}.`,
-      fourHourBonus: (goal, memoryFull, deadline) =>
+        `des copies${deadline}. Sans ces photos, il n'y a pas de remboursement.`,
+      fourHourBonus: (goal, deadline) =>
         `Je ne rembourse 6 euros par cours que dans le cas suivant : tu me montres les photos de la ` +
         `copie corrigée avec l'objectif non atteint (**${goal}**) prises lors de la consultation des ` +
-        `copies${deadline}. Si la prise de photos n'est pas autorisée lors de la consultation, tu peux aussi ` +
-        `m'envoyer une autre preuve que tu n'as pas réussi ainsi que ${memoryFull}.`,
+        `copies${deadline}. Sans ces photos, il n'y a pas de remboursement.`,
     },
-    items: (goal, memoryFull, memoryShort, equivalent) => [
+    items: (goal) => [
       "tu ne te présentes pas à l'examen pour une raison quelconque (maladie, etc.) ;",
-      `tu passes l'examen, tu n'atteins pas ton objectif (**${goal}**) et tu ne fournis ensuite ni ` +
-        `photos de la consultation ni ${memoryFull};`,
+      `tu passes l'examen, tu n'atteins pas ton objectif (**${goal}**) et tu ne fournis ensuite aucune ` +
+        `photo de la consultation ;`,
       `la date, le nom, la note ou l'école/collège/université ne sont pas visibles sur les photos de la ` +
-        `copie corrigée ${equivalent}, de sorte qu'il pourrait s'agir d'un autre examen ;`,
-      `les photos de la consultation ou ${memoryShort} ne montrent pas que tu as essayé de résoudre les ` +
-        `exercices (c'est-à-dire qu'il n'est pas possible de se traîner malade à l'examen, d'y écrire ` +
-        `seulement son nom et d'envoyer ensuite les photos des pages blanches).`,
+        `copie corrigée, de sorte qu'il pourrait s'agir d'un autre examen ;`,
+      `les photos de la consultation ne montrent pas que tu as essayé de résoudre les exercices ` +
+        `(c'est-à-dire qu'il n'est pas possible de se traîner malade à l'examen, d'y écrire seulement ` +
+        `son nom et d'envoyer ensuite les photos des pages blanches).`,
     ],
     allOrNothingOwnEffortHeading: "2.2. Preuve de l'effort personnel",
     allOrNothingOwnEffortParas: [
@@ -325,39 +304,33 @@ const REFUND_CONTENT: Record<AppLocale, RefundContent> = {
       "Après une séance, je peux toujours te donner des exercices à résoudre toi-même. Si tu ne résous pas ces exercices toi-même, tu ne récupéreras ni l'argent à la fin ni une autre séance de cours particuliers.",
       "Les exercices doivent être des exercices de type quiz avec des solutions sur mon site web et je dois pouvoir les résoudre moi-même en 15 minutes (donc des exercices faciles qui peuvent être appris par cœur).",
     ],
-    allOrNothingEvidenceHeading: "2.1. Photos de la consultation des copies ou compte rendu de mémoire",
+    allOrNothingEvidenceHeading: "2.1. Photos de la consultation des copies",
   },
   es: {
     heading: "2. Reembolso",
     lead: "En particular, el dinero se debe y no se devolverá si:",
-    memoryFull:
-      "un informe escrito de memoria sobre los ejercicios del examen y tu opinión sobre lo que salió mal en nuestra preparación y durante el examen",
-    memoryShort: "tu informe escrito de memoria",
-    equivalent: "(o la prueba equivalente)",
     deadline: " en el plazo de un mes (30 días) después de la consulta del examen",
-    deadlineItem: (memoryShort) =>
-      `no aportas las fotos de la consulta ni ${memoryShort} en el plazo de un mes (30 días) después de la consulta del examen;`,
+    deadlineItem:
+      "no aportas las fotos de la consulta en el plazo de un mes (30 días) después de la consulta del examen;",
     intro: {
-      allOrNothing: (goal, memoryFull, deadline) =>
+      allOrNothing: (goal, deadline) =>
         `Solo en un único caso estoy obligado a devolver la totalidad del importe: me muestras las fotos ` +
         `del examen corregido con el objetivo no alcanzado (**${goal}**) realizadas en la consulta del ` +
-        `examen${deadline}. Si no se permite hacer fotos en la consulta, también puedes enviarme otra prueba de que ` +
-        `no aprobaste y ${memoryFull}.`,
-      fourHourBonus: (goal, memoryFull, deadline) =>
+        `examen${deadline}. Sin esas fotos no hay reembolso.`,
+      fourHourBonus: (goal, deadline) =>
         `Solo devolveré 6 euros por clase en el siguiente caso: me muestras las fotos del examen ` +
-        `corregido con el objetivo no alcanzado (**${goal}**) realizadas en la consulta del examen${deadline}. Si ` +
-        `no se permite hacer fotos en la consulta, también puedes enviarme otra prueba de que no ` +
-        `aprobaste y ${memoryFull}.`,
+        `corregido con el objetivo no alcanzado (**${goal}**) realizadas en la consulta del examen${deadline}. ` +
+        `Sin esas fotos no hay reembolso.`,
     },
-    items: (goal, memoryFull, memoryShort, equivalent) => [
+    items: (goal) => [
       "no te presentas al examen por cualquier motivo (enfermedad, etc.);",
-      `haces el examen, no alcanzas tu objetivo (**${goal}**) y luego no aportas fotos de la consulta ` +
-        `ni ${memoryFull};`,
-      `en las fotos del examen corregido ${equivalent} no se ven la fecha, el nombre, la nota o la ` +
+      `haces el examen, no alcanzas tu objetivo (**${goal}**) y luego no aportas ninguna foto de la ` +
+        `consulta;`,
+      `en las fotos del examen corregido no se ven la fecha, el nombre, la nota o la ` +
         `escuela/colegio/universidad, de modo que podría tratarse de otro examen;`,
-      `en las fotos de la consulta o en ${memoryShort} no se ve que intentaste resolver las tareas (es ` +
-        `decir, no es posible arrastrarte enfermo al examen, escribir solo tu nombre y luego enviar ` +
-        `fotos de las páginas en blanco).`,
+      `las fotos de la consulta no muestran que intentaste resolver las tareas (es decir, no es posible ` +
+        `arrastrarte enfermo al examen, escribir solo tu nombre y luego enviar fotos de las páginas en ` +
+        `blanco).`,
     ],
     allOrNothingOwnEffortHeading: "2.2. Prueba del esfuerzo propio",
     allOrNothingOwnEffortParas: [
@@ -365,39 +338,33 @@ const REFUND_CONTENT: Record<AppLocale, RefundContent> = {
       "Después de una reunión, siempre puedo darte ejercicios para que los resuelvas por tu cuenta. Si no resuelves estos ejercicios por tu cuenta, no recuperarás el dinero al final ni recibirás otra clase particular.",
       "Los ejercicios deben ser ejercicios de tipo quiz con soluciones de mi sitio web y yo debo poder resolverlos yo mismo en 15 minutos (es decir, ejercicios fáciles que se puedan aprender de memoria).",
     ],
-    allOrNothingEvidenceHeading: "2.1. Fotos de la revisión del examen o un informe de memoria",
+    allOrNothingEvidenceHeading: "2.1. Fotos de la revisión del examen",
   },
   it: {
     heading: "2. Rimborso",
     lead: "In particolare, il denaro è dovuto e non verrà rimborsato se:",
-    memoryFull:
-      "un verbale scritto a memoria degli esercizi dell'esame e la tua opinione su cosa è andato storto nella nostra preparazione e durante l'esame",
-    memoryShort: "verbale scritto a memoria",
-    equivalent: "(o la prova equivalente)",
     deadline: " entro un mese (30 giorni) dalla consultazione delle prove",
-    deadlineItem: (memoryShort) =>
-      `non fornisci le foto della consultazione né il tuo ${memoryShort} entro un mese (30 giorni) dalla consultazione delle prove;`,
+    deadlineItem:
+      "non fornisci le foto della consultazione entro un mese (30 giorni) dalla consultazione delle prove;",
     intro: {
-      allOrNothing: (goal, memoryFull, deadline) =>
+      allOrNothing: (goal, deadline) =>
         `In un solo caso sono obbligato a rimborsare l'intero importo: mi mostri le foto della prova ` +
         `corretta con l'obiettivo non raggiunto (**${goal}**) scattate durante la consultazione delle ` +
-        `prove${deadline}. Se durante la consultazione non è consentito scattare foto, puoi inviarmi anche un'altra ` +
-        `prova che non hai superato l'esame nonché ${memoryFull}.`,
-      fourHourBonus: (goal, memoryFull, deadline) =>
+        `prove${deadline}. Senza queste foto non c'è rimborso.`,
+      fourHourBonus: (goal, deadline) =>
         `Rimborso 6 euro per lezione solo nel seguente caso: mi mostri le foto della prova corretta con ` +
-        `l'obiettivo non raggiunto (**${goal}**) scattate durante la consultazione delle prove${deadline}. Se ` +
-        `durante la consultazione non è consentito scattare foto, puoi inviarmi anche un'altra prova che ` +
-        `non hai superato l'esame nonché ${memoryFull}.`,
+        `l'obiettivo non raggiunto (**${goal}**) scattate durante la consultazione delle prove${deadline}. ` +
+        `Senza queste foto non c'è rimborso.`,
     },
-    items: (goal, memoryFull, memoryShort, equivalent) => [
+    items: (goal) => [
       "non ti presenti all'esame per qualsiasi motivo (malattia, ecc.);",
-      `sostieni la prova, non raggiungi il tuo obiettivo (**${goal}**) e poi non fornisci foto della ` +
-        `consultazione né ${memoryFull};`,
-      `nelle foto della prova corretta ${equivalent} non sono visibili la data, il nome, il voto o la ` +
+      `sostieni la prova, non raggiungi il tuo obiettivo (**${goal}**) e poi non fornisci alcuna foto ` +
+        `della consultazione;`,
+      `nelle foto della prova corretta non sono visibili la data, il nome, il voto o la ` +
         `scuola/college/università, cosicché potrebbe trattarsi di un'altra prova;`,
-      `dalle foto della consultazione o dal ${memoryShort} non risulta che hai provato a risolvere gli ` +
-        `esercizi (cioè non è possibile trascinarti malato alla prova, scriverci solo il tuo nome e poi ` +
-        `inviare le foto delle pagine vuote).`,
+      `le foto della consultazione non mostrano che hai provato a risolvere gli esercizi (cioè non è ` +
+        `possibile trascinarti malato alla prova, scriverci solo il tuo nome e poi inviare le foto delle ` +
+        `pagine vuote).`,
     ],
     allOrNothingOwnEffortHeading: "2.2. Prova dell'impegno personale",
     allOrNothingOwnEffortParas: [
@@ -405,7 +372,7 @@ const REFUND_CONTENT: Record<AppLocale, RefundContent> = {
       "Dopo un incontro, posso sempre darti esercizi da risolvere da solo. Se non risolvi questi esercizi da solo, alla fine non riceverai indietro i soldi né un'altra lezione privata.",
       "Gli esercizi devono essere esercizi di tipo quiz con soluzioni dal mio sito web e io devo poterli risolvere da solo in 15 minuti (quindi esercizi facili che si possono imparare a memoria).",
     ],
-    allOrNothingEvidenceHeading: "2.1. Foto della consultazione della prova o un resoconto a memoria",
+    allOrNothingEvidenceHeading: "2.1. Foto della consultazione della prova",
   },
 };
 
@@ -419,12 +386,10 @@ function refundBlocks(
     return [
       { kind: "heading", text: c.heading },
       { kind: "heading", text: c.allOrNothingEvidenceHeading },
-      { kind: "para", text: c.intro.allOrNothing(f.goal, c.memoryFull, c.deadline) },
+      { kind: "para", text: c.intro.allOrNothing(f.goal, c.deadline) },
       { kind: "para", text: c.lead },
-      ...c.items(f.goal, c.memoryFull, c.memoryShort, c.equivalent).map(
-        (text): ContractBlock => ({ kind: "item", text })
-      ),
-      { kind: "item", text: c.deadlineItem(c.memoryShort) },
+      ...c.items(f.goal).map((text): ContractBlock => ({ kind: "item", text })),
+      { kind: "item", text: c.deadlineItem },
       { kind: "heading", text: c.allOrNothingOwnEffortHeading },
       ...c.allOrNothingOwnEffortParas.map(
         (text): ContractBlock => ({ kind: "para", text })
@@ -433,12 +398,10 @@ function refundBlocks(
   }
   return [
     { kind: "heading", text: c.heading },
-    { kind: "para", text: c.intro[packageType](f.goal, c.memoryFull, c.deadline) },
+    { kind: "para", text: c.intro[packageType](f.goal, c.deadline) },
     { kind: "para", text: c.lead },
-    ...c.items(f.goal, c.memoryFull, c.memoryShort, c.equivalent).map(
-      (text): ContractBlock => ({ kind: "item", text })
-    ),
-    { kind: "item", text: c.deadlineItem(c.memoryShort) },
+    ...c.items(f.goal).map((text): ContractBlock => ({ kind: "item", text })),
+    { kind: "item", text: c.deadlineItem },
   ];
 }
 

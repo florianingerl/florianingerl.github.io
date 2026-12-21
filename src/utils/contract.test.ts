@@ -267,13 +267,21 @@ describe("4-Stunden-Lernpaket mit Bonus", () => {
   });
 });
 
-describe("Refund section with alternative proof", () => {
-  const proofTerms = {
-    de: ["Gedächtnisprotokoll", "die Note", "gleichwertigen Nachweis"],
-    en: ["written record from memory", "the grade", "equivalent proof"],
-    fr: ["rédigé de mémoire", "la note", "preuve équivalente"],
-    es: ["informe escrito de memoria", "la nota", "prueba equivalente"],
-    it: ["verbale scritto a memoria", "il voto", "prova equivalente"],
+describe("Refund section with pictures from the exam inspection", () => {
+  const pictureTerms = {
+    de: ["Bilder", "die Note", "keine Rückzahlung"],
+    en: ["pictures", "the grade", "no refund"],
+    fr: ["photos", "la note", "pas de remboursement"],
+    es: ["fotos", "la nota", "no hay reembolso"],
+    it: ["foto", "il voto", "non c'è rimborso"],
+  } as const;
+
+  const forbiddenTerms = {
+    de: ["Gedächtnisprotokoll", "gleichwertigen Nachweis", "anderen Nachweis"],
+    en: ["written record from memory", "equivalent proof", "another proof"],
+    fr: ["rédigé de mémoire", "preuve équivalente", "autre preuve"],
+    es: ["informe escrito de memoria", "prueba equivalente", "otra prueba"],
+    it: ["verbale scritto a memoria", "prova equivalente", "un'altra prova che non hai superato"],
   } as const;
 
   const introTerms = {
@@ -292,7 +300,7 @@ describe("Refund section with alternative proof", () => {
     it: "entro un mese (30 giorni) dalla consultazione delle prove",
   } as const;
 
-  it("uses the new proof rules for both packages in all languages", () => {
+  it("uses only the picture rules for both packages in all languages", () => {
     for (const packageType of ["allOrNothing", "fourHourBonus"] as const) {
       for (const lang of ["de", "en", "fr", "es", "it"] as const) {
         const fields =
@@ -301,8 +309,11 @@ describe("Refund section with alternative proof", () => {
             : dummyFields();
         const blocks = buildContract(lang, fields, packageType);
         const text = blocks.map((b) => b.text).join("\n");
-        for (const term of proofTerms[lang]) {
+        for (const term of pictureTerms[lang]) {
           expect(text, `${lang}/${packageType}: ${term}`).toContain(term);
+        }
+        for (const term of forbiddenTerms[lang]) {
+          expect(text, `${lang}/${packageType}: forbidden ${term}`).not.toContain(term);
         }
         expect(text, `${lang}/${packageType}: intro`).toContain(
           introTerms[lang][packageType]
@@ -324,11 +335,11 @@ describe("Refund section with alternative proof", () => {
 
   it("adds evidence first and own effort second only for all-or-nothing in all languages", () => {
     const subpointTerms = {
-      de: ["2.1. Bilder von der Einsicht oder ein Gedächtnisprotokoll", "2.2. Nachweis des eigenen Aufwandes", "Quiz-Übungen", "15 Minuten"],
-      en: ["2.1. Pictures from the exam inspection or a memory record", "2.2. Proof of own effort", "quiz exercises", "15 minutes"],
-      fr: ["2.1. Photos de la consultation des copies ou compte rendu de mémoire", "2.2. Preuve de l'effort personnel", "exercices de type quiz", "15 minutes"],
-      es: ["2.1. Fotos de la revisión del examen o un informe de memoria", "2.2. Prueba del esfuerzo propio", "ejercicios de tipo quiz", "15 minutos"],
-      it: ["2.1. Foto della consultazione della prova o un resoconto a memoria", "2.2. Prova dell'impegno personale", "esercizi di tipo quiz", "15 minuti"],
+      de: ["2.1. Bilder von der Einsicht", "2.2. Nachweis des eigenen Aufwandes", "Quiz-Übungen", "15 Minuten"],
+      en: ["2.1. Pictures from the exam inspection", "2.2. Proof of own effort", "quiz exercises", "15 minutes"],
+      fr: ["2.1. Photos de la consultation des copies", "2.2. Preuve de l'effort personnel", "exercices de type quiz", "15 minutes"],
+      es: ["2.1. Fotos de la revisión del examen", "2.2. Prueba del esfuerzo propio", "ejercicios de tipo quiz", "15 minutos"],
+      it: ["2.1. Foto della consultazione della prova", "2.2. Prova dell'impegno personale", "esercizi di tipo quiz", "15 minuti"],
     } as const;
 
     const extremeCaseTerms = {
