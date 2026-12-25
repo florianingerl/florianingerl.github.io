@@ -1,4 +1,4 @@
-<template>
+﻿<template>
 
 <!--
  if !formoppen
@@ -257,6 +257,7 @@ import VueSignUp from "./VueSignUp.vue";
 import VueLogin from "./VueLogin.vue";
 import VueProfile from "./VueProfile.vue";
 import VueFilterDialog from "./VueFilterDialog.vue";
+import { getIsHost, inSession, onCollabEvent, sendAction } from "@/utils/quizCollab";
 import FilterComponent from "./FilterComponent.vue";
 import LoginToEditComponent from "./LoginToEditComponent.vue";
 import { QUIZ_ANKER } from "./quizAnker";
@@ -373,6 +374,9 @@ const tab = ref<"exercise" | "tutorial">("exercise");
 const formOffen = ref(false);
 const editMode = ref(false);
 const exportOffen = ref(false);
+let applyingCollab = false;
+let collabOff: (() => void) | null = null;
+const collabPrefix = () => `quiz:${quizSchluessel.value || 'default'}`;
 
 // Vollbildmodus: Der Knopf neben An- bzw. Abmelden schaltet das Quiz in den
 // Vollbildmodus. Der Browser verlaesst ihn mit ESC und meldet das ueber das
@@ -493,7 +497,7 @@ interface Texte {
 const texte: Record<Lang, Texte> = {
   de: {
     laden: "Lade Fragen ...",
-    alleThemen: "Bitte wähle ein Thema !",
+    alleThemen: "Bitte wÃ¤hle ein Thema !",
     keineFragen: "Keine Fragen vorhanden.",
     vollbild: "Vollbildmodus",
     vollbildBeenden: "Vollbildmodus beenden",
@@ -509,11 +513,11 @@ const texte: Record<Lang, Texte> = {
   },
   fr: {
     laden: "Chargement des questions ...",
-    alleThemen: "Choisis un thème !",
+    alleThemen: "Choisis un thÃ¨me !",
     keineFragen: "Aucune question disponible.",
-    vollbild: "Plein écran",
-    vollbildBeenden: "Quitter le plein écran",
-    score: (r, b) => `Tu as répondu à ${r} parmi ${b} questions correctement.`,
+    vollbild: "Plein Ã©cran",
+    vollbildBeenden: "Quitter le plein Ã©cran",
+    score: (r, b) => `Tu as rÃ©pondu Ã  ${r} parmi ${b} questions correctement.`,
   },
   it: {
     laden: "Caricamento delle domande ...",
@@ -525,7 +529,7 @@ const texte: Record<Lang, Texte> = {
   },
   es: {
     laden: "Cargando las preguntas ...",
-    alleThemen: "¡Elige un tema!",
+    alleThemen: "Â¡Elige un tema!",
     keineFragen: "No hay preguntas disponibles.",
     vollbild: "Pantalla completa",
     vollbildBeenden: "Salir de pantalla completa",
@@ -570,8 +574,8 @@ const creators = computed<string[]>(() => {
 });
 
 // Alle Stellen einer Aufgabe, in denen das Suchwort vorkommen darf: das
-// Topic, die Anweisung, der Lückentext, die Frage(n), die Optionen und die
-// Sätze einer matching-Aufgabe.
+// Topic, die Anweisung, der LÃ¼ckentext, die Frage(n), die Optionen und die
+// SÃ¤tze einer matching-Aufgabe.
 function suchTexte(q: Exercise): string[] {
   const titel =
     typeof q.topic === "string"
@@ -772,6 +776,7 @@ watch(
 
 async function beiValidiert(payload: { correct: boolean }): Promise<void> {
   calcScore();
+  if (inSession() && !getIsHost()) return;
   const id = aktuelle.value?._id;
   if (!id) return;
   const anfrage = ++scoreAnfrage;
@@ -791,6 +796,7 @@ async function beiValidiert(payload: { correct: boolean }): Promise<void> {
 // bearbeiten.
 const darfAendern = computed(() => {
   if (!auth.angemeldet || !aktuelle.value) return false;
+  if (inSession() && !getIsHost()) return false;
   if (auth.email.trim().toLowerCase() === EXPORT_EMAIL) return true;
   return !!aktuelle.value.user && aktuelle.value.user === auth.user?._id;
 });
@@ -812,6 +818,7 @@ const aktivesTopic = computed<Topic | undefined>(() => {
 
 const darfTopicLoeschen = computed(() => {
   if (!auth.angemeldet || !aktivesTopic.value?._id) return false;
+  if (inSession() && !getIsHost()) return false;
   if (auth.email.trim().toLowerCase() === EXPORT_EMAIL) return true;
   const userId = auth.user?._id;
   if (
@@ -881,17 +888,29 @@ function sitzungAbgelaufen(e: unknown): boolean {
 
 
 // Navigation
-function springe(delta: number): void {
-  i.value = Math.min(Math.max(i.value + delta, 0), letzterIndex.value);
-}
-
-function waehleIndex(index: number): void {
+function setIndexInternal(index: number): void {
   if (
     !Number.isNaN(index) &&
     index >= 0 &&
     index < displayedQuestions.value.length
   )
     i.value = index;
+}
+
+function emitCollabField(field: string, value: unknown): void {
+  if (applyingCollab || !inSession()) return;
+  sendAction("set-field", { fieldId: `${collabPrefix()}:${field}`, value });
+}
+
+function springe(delta: number): void {
+  const next = Math.min(Math.max(i.value + delta, 0), letzterIndex.value);
+  setIndexInternal(next);
+  emitCollabField('index', i.value);
+}
+
+function waehleIndex(index: number): void {
+  setIndexInternal(index);
+  emitCollabField('index', i.value);
 }
 
 // Tastatur-Navigation zwischen den Aufgaben: Pfeil links/rechts bewegt um
@@ -955,6 +974,44 @@ watch(
     setCurrentTutorial();
   }
 );
+
+watch(tab, (v) => emitCollabField('tab', v));
+
+function applyCollabField(fieldId: string, value: unknown): void {
+  const prefix = collabPrefix() + ':';
+  if (!fieldId.startsWith(prefix)) return;
+  const field = fieldId.slice(prefix.length);
+  applyingCollab = true;
+  try {
+    if (field === 'index' && typeof value === 'number') setIndexInternal(value);
+    else if (field === 'tab' && (value === 'exercise' || value === 'tutorial')) tab.value = value;
+  } finally {
+    applyingCollab = false;
+  }
+}
+
+onMounted(() => {
+  collabOff = onCollabEvent((ev: any) => {
+    if (ev.kind === 'snapshot') {
+      const snap = ev.snapshot;
+      if (!snap) return;
+      const prefix = collabPrefix() + ':';
+      applyingCollab = true;
+      try {
+        const idx = snap.fields[prefix + 'index'];
+        const t = snap.fields[prefix + 'tab'];
+        if (typeof idx === 'number') setIndexInternal(idx);
+        if (t === 'exercise' || t === 'tutorial') tab.value = t;
+      } finally { applyingCollab = false; }
+    } else if (ev.kind === 'action') {
+      const a = ev.action;
+      const fieldId = a?.payload?.fieldId || a?.fieldId;
+      if (a?.type === 'set-field' && typeof fieldId === 'string') applyCollabField(fieldId, a?.payload?.value);
+    }
+  });
+});
+
+onBeforeUnmount(() => { collabOff?.(); });
 
 async function setCurrentTutorial() {
   if(displayedQuestions.value.length == 0){
@@ -1157,13 +1214,13 @@ onMounted(async () => {  // Eine auf der letzten Seite begonnene Anmeldung forts
     try {
       geladenesQuiz.value = await getQuiz(props.quizId);
     } catch (e) {
-      fehler.value = `Das Quiz konnte nicht geladen werden (${(e as Error).message}). Läuft das Backend unter ${API_URL}?`;
+      fehler.value = `Das Quiz konnte nicht geladen werden (${(e as Error).message}). LÃ¤uft das Backend unter ${API_URL}?`;
     }
   } else if (props.quiz) {
     try {
       geladenesQuiz.value = (await getQuizByName(props.quiz)) ?? null;
     } catch (e) {
-      fehler.value = `Das Quiz konnte nicht geladen werden (${(e as Error).message}). Läuft das Backend unter ${API_URL}?`;
+      fehler.value = `Das Quiz konnte nicht geladen werden (${(e as Error).message}). LÃ¤uft das Backend unter ${API_URL}?`;
     }
   }
   quizSchluessel.value = props.quizId ?? currentQuizId.value ?? props.quiz ?? "";
@@ -1176,7 +1233,7 @@ onMounted(async () => {  // Eine auf der letzten Seite begonnene Anmeldung forts
     );
     console.log(topics.value);
   } catch (e) {
-    fehler.value = `Themen konnten nicht geladen werden (${(e as Error).message}). Läuft das Backend unter ${API_URL}?`;
+    fehler.value = `Themen konnten nicht geladen werden (${(e as Error).message}). LÃ¤uft das Backend unter ${API_URL}?`;
   }
 
   // Die Schulliste gehoert zum Filter und zum Formular. Fehlt der Endpunkt
@@ -1221,7 +1278,7 @@ onMounted(async () => {  // Eine auf der letzten Seite begonnene Anmeldung forts
     await ladeAlleScores();
     console.log(questions.value);
   } catch (e) {
-    fehler.value = `Fragen konnten nicht geladen werden (${(e as Error).message}). Läuft das Backend unter ${API_URL}?`;
+    fehler.value = `Fragen konnten nicht geladen werden (${(e as Error).message}). LÃ¤uft das Backend unter ${API_URL}?`;
   } finally {
     laden.value = false;
   }
@@ -1239,12 +1296,15 @@ onBeforeUnmount(() => {
   window.removeEventListener("resize", beiFensterGroesse);
 });
 
-// Anlegen / bearbeiten / löschen
+// Anlegen / bearbeiten / lÃ¶schen
+const hostSchreibRechte = computed(() => !inSession() || getIsHost());
+
 function oeffneFormular(bearbeiten: boolean): void {
   if (!auth.angemeldet) {
     dialogOeffnen("login");
     return;
   }
+  if (!hostSchreibRechte.value) return;
   if (bearbeiten && !darfAendern.value) return;
   editMode.value = bearbeiten;
   formOffen.value = true;
@@ -1338,7 +1398,7 @@ async function topicLoeschen(): Promise<void> {
     showSuccessToast("toasts.topicDeleted");
   } catch (e) {
     if (sitzungAbgelaufen(e)) return;
-    alert(`Löschen fehlgeschlagen: ${fehlerText(e, (e as Error).message)}`);
+    alert(`LÃ¶schen fehlgeschlagen: ${fehlerText(e, (e as Error).message)}`);
   }
 }
 
@@ -1361,7 +1421,7 @@ async function loeschen(): Promise<void> {
     showSuccessToast("toasts.exerciseDeleted");
   } catch (e) {
     if (sitzungAbgelaufen(e)) return;
-    alert(`Löschen fehlgeschlagen: ${fehlerText(e, (e as Error).message)}`);
+    alert(`LÃ¶schen fehlgeschlagen: ${fehlerText(e, (e as Error).message)}`);
   }
 }
 </script>
@@ -1444,3 +1504,8 @@ async function loeschen(): Promise<void> {
   word-break: break-all;
 }
 </style>
+
+
+
+
+

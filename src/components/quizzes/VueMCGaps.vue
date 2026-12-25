@@ -19,7 +19,8 @@
           </select>
           <input
             v-if="!validated && istLuecke(gap)"
-            @input="onGapInput(gap, $event)"
+            :data-collab-field="`${fieldBase()}:gap:${gi}`"
+            @input="onGapInput(gap, $event, gi)"
             type="text"
             :style="{ width: breite(gap) }"
           />
@@ -56,12 +57,13 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { Exercise, Gap, Lang } from "@/types/quiz";
 import { renderRichText } from "@/utils/richText";
 import { spreche, stoppeSprechen } from "@/utils/speech";
 import { useAuthStore } from "@/stores/auth";
 import MExerciseFeedback from "../molecules/MExerciseFeedback.vue";
+import { inSession, onCollabEvent, sendAction, sendTextSet, type TextOp } from "@/utils/quizCollab";
 
 const props = defineProps<{
   exercise: Exercise
@@ -77,6 +79,69 @@ const emit = defineEmits<{
 const auth = useAuthStore();
 
 const validated = ref(false);
+let applyingCollab = false;
+let collabOff: (() => void) | null = null;
+const fieldBase = () => `gaps:${props.exercise._id ?? props.exercise.gapText ?? 'g'}`;
+
+function sendGapsState(): void {
+  if (applyingCollab || !inSession()) return;
+  sendAction("set-field", {
+    fieldId: `${fieldBase()}:state`,
+    value: {
+      guesses: (props.exercise.gaps ?? []).map((g) => g.guess ?? ""),
+      answered: props.exercise.correctlyAnswered,
+      validated: validated.value,
+    },
+  });
+}
+
+function applyTextValue(fieldId: string, value: string): void {
+  const prefix = `${fieldBase()}:gap:`;
+  if (!fieldId.startsWith(prefix)) return;
+  const idx = Number(fieldId.slice(prefix.length));
+  const g = (props.exercise.gaps ?? [])[idx];
+  if (!g) return;
+  applyingCollab = true;
+  try {
+    g.guess = value;
+    const input = document.querySelector<HTMLInputElement>(`input[data-collab-field="${CSS.escape(fieldId)}"]`);
+    if (input && input.value !== value) input.value = value;
+    if (isEverythingCorrect()) {
+      validated.value = true;
+      props.exercise.correctlyAnswered = true;
+      emit("answered-event");
+      emit("validated-event", { correct: true });
+    }
+  } finally {
+    applyingCollab = false;
+  }
+}
+
+function applyGapsState(value: any): void {
+  if (!value || typeof value !== "object") return;
+  applyingCollab = true;
+  try {
+    if (Array.isArray(value.guesses)) {
+      (props.exercise.gaps ?? []).forEach((g, idx) => {
+        g.guess = value.guesses[idx] ?? "";
+      });
+      const inputs = document.querySelectorAll<HTMLInputElement>("input[data-collab-field]");
+      for (const input of inputs) {
+        const fid = input.getAttribute("data-collab-field");
+        const prefix = `${fieldBase()}:gap:`;
+        if (fid && fid.startsWith(prefix)) {
+          const idx = Number(fid.slice(prefix.length));
+          input.value = value.guesses[idx] ?? "";
+        }
+      }
+    }
+    if (value.answered === true || value.answered === false) props.exercise.correctlyAnswered = value.answered;
+    else delete props.exercise.correctlyAnswered;
+    validated.value = !!value.validated;
+  } finally {
+    applyingCollab = false;
+  }
+}
 
 const istAuswahl = (g: Gap): boolean =>
   Array.isArray(g.gap) && g.gap.length > 0;
@@ -102,10 +167,20 @@ function isEverythingCorrect(): boolean {
   return b;
 }
 
-function onGapInput(gap: Gap, event: Event): void {
+function onGapInput(gap: Gap, event: Event, gi: number): void {
   const input = event.target;
   if (!(input instanceof HTMLInputElement)) return;
-  gap.guess = input.value;
+  const next = input.value;
+  const prev = gap.guess ?? "";
+  gap.guess = next;
+  if (inSession() && !applyingCollab) {
+    const ops: TextOp[] = [];
+    let common = 0;
+    while (common < prev.length && common < next.length && prev[common] === next[common]) common++;
+    if (common < prev.length) ops.push({ type: "delete", pos: common, count: prev.length - common });
+    if (common < next.length) ops.push({ type: "insert", pos: common, text: next.slice(common) });
+    if (ops.length > 0) sendTextSet(`${fieldBase()}:gap:${gi}`, next);
+  }
   onInputChanged();
 }
 
@@ -119,6 +194,7 @@ function onInputChanged() {
      emit("answered-event");
      emit("validated-event", { correct: true });
   }
+  sendGapsState();
 }  
 
 function ersteRichtigeLoesungAusGapInhalt(inhalt: string | string[] | undefined): string {
@@ -231,26 +307,31 @@ function validate(): void {
   if (props.exercise.correctlyAnswered) loesungVorlesen();
   emit("answered-event");
   emit("validated-event", { correct: props.exercise.correctlyAnswered });
+  sendGapsState();
 }
 
 function retry(): void {
   stoppeSprechen();
   validated.value = false;
-  props.exercise.gaps?.forEach((g) => {
+  props.exercise.gaps?.forEach((g, gi) => {
     g.guess = "";
+    if (inSession() && !applyingCollab) sendTextSet(`${fieldBase()}:gap:${gi}`, "");
   });
   delete props.exercise.correctlyAnswered;
   emit("answered-event");
+  sendGapsState();
 }
 
 function showSolution(): void {
   validated.value = true;
-  props.exercise.gaps?.forEach((g) => {
+  props.exercise.gaps?.forEach((g, gi) => {
     // Bei mehreren richtigen Antworten (getrennt durch ??) die erste einsetzen.
     const loesung = g.solution ?? ersteRichtigeLoesungAusGapInhalt(g.gap);
     g.guess = (loesung ?? "").split("??")[0].trim();
+    if (inSession() && !applyingCollab) sendTextSet(`${fieldBase()}:gap:${gi}`, g.guess ?? "");
   });
   loesungVorlesen();
+  sendGapsState();
 }
 
 watch(
@@ -260,7 +341,27 @@ watch(
   },
   { deep: true },
 );
-onMounted(() => parseGapText(props.exercise.gapText ?? ""));
+onMounted(() => {
+  parseGapText(props.exercise.gapText ?? "");
+  collabOff = onCollabEvent((ev: any) => {
+    if (ev.kind === 'snapshot') {
+      const snap = ev.snapshot;
+      if (!snap) return;
+      const state = snap.fields?.[`${fieldBase()}:state`];
+      if (state !== undefined) applyGapsState(state);
+      for (const [fid, t] of Object.entries<any>(snap.text ?? {})) {
+        applyTextValue(fid, t?.value ?? "");
+      }
+    } else if (ev.kind === 'action') {
+      const a = ev.action;
+      const fieldId = a?.payload?.fieldId || a?.fieldId;
+      if (a?.type === 'set-field' && fieldId === `${fieldBase()}:state`) applyGapsState(a?.payload?.value);
+    } else if (ev.kind === 'text-set' || ev.kind === 'text-op') {
+      applyTextValue(ev.fieldId, ev.value ?? "");
+    }
+  });
+});
+onBeforeUnmount(() => { collabOff?.(); });
 </script>
 
 <style scoped>

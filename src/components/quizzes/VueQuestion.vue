@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div>
     <p v-html="renderRichText(frageText)"></p>
     <div
@@ -22,10 +22,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, onBeforeUnmount, ref, watch } from "vue";
 import type { Exercise, Lang, Option } from "@/types/quiz";
 import { renderRichText } from "@/utils/richText";
 import MExerciseFeedback from "../molecules/MExerciseFeedback.vue";
+import { inSession, onCollabEvent, sendAction } from "@/utils/quizCollab";
 
 const props = defineProps<{ question: Exercise; lg?: Lang }>();
 const emit = defineEmits<{
@@ -45,7 +46,11 @@ const frageText = computed<string>(() => {
 // Die Optionen werden fuer die Anzeige gemischt. Dabei darf die im Exercise
 // gespeicherte Reihenfolge nicht veraendert werden, weil der Editor sie sonst
 // in gemischter Reihenfolge anzeigt und beim Speichern ueberschreibt.
-const optionen = ref<Option[]>([]);
+type Opt = Option & { _oi: number };
+const optionen = ref<Opt[]>([]);
+let applyingCollab = false;
+let collabOff: (() => void) | null = null;
+const fieldBase = () => `ex:${props.question._id ?? props.question.questionOrInstruction ?? 'q'}`;
 
 function quellOptionen(): Option[] {
   /*if (props.lg === "en" && props.question.optionsEn)
@@ -94,8 +99,36 @@ function reset(): void {
   delete props.question.correctlyAnswered;
   // Kopien anlegen, damit nur die Anzeige gemischt wird. checked ist ein
   // reines Laufzeitfeld und gehoert nicht in die gespeicherte Aufgabe.
-  optionen.value = quellOptionen().map((o) => ({ ...o, checked: false }));
+  optionen.value = quellOptionen().map((o, idx) => ({ ...o, checked: false, _oi: idx }));
   shuffle(optionen.value);
+}
+
+function sendState(): void {
+  if (applyingCollab || !inSession()) return;
+  sendAction('set-field', {
+    fieldId: `${fieldBase()}:mcq`,
+    value: {
+      checked: optionen.value.map((o) => ({ oi: o._oi, checked: !!o.checked })),
+      answered: props.question.correctlyAnswered,
+      solution: loesungGesehen.value,
+    },
+  });
+}
+
+function applyState(value: any): void {
+  if (!value || typeof value !== 'object') return;
+  applyingCollab = true;
+  try {
+    if (Array.isArray(value.checked)) {
+      for (const e of value.checked) {
+        const o = optionen.value.find((x) => x._oi === e.oi);
+        if (o) o.checked = !!e.checked;
+      }
+    }
+    if (value.answered === true || value.answered === false) props.question.correctlyAnswered = value.answered;
+    else delete props.question.correctlyAnswered;
+    loesungGesehen.value = !!value.solution;
+  } finally { applyingCollab = false; }
 }
 
 function isSomethingWronglyChecked(): boolean {
@@ -127,6 +160,7 @@ function optionChanged():void {
     console.log("Beantwortet = " + beantwortet.value );
     emit("answered-event");
     emit("validated-event", { correct: false });
+    sendState();
     return;
   }
 
@@ -135,9 +169,11 @@ function optionChanged():void {
     console.log("Beantwortet = " + beantwortet.value );
     emit("answered-event");
     emit("validated-event", { correct: true });
+    sendState();
     return;
 
   }
+  sendState();
 }
 
 function validate(): void {
@@ -146,7 +182,7 @@ function validate(): void {
   optionen.value.forEach((o) => {
     if ((o.checked ?? false) !== o.correct) alleRichtig = false;
   });
-  // dies wird am Frage-Objekt gesetzt, damit das Quiz den Score zählen kann.
+  // dies wird am Frage-Objekt gesetzt, damit das Quiz den Score zÃ¤hlen kann.
   props.question.correctlyAnswered = alleRichtig;
   emit("answered-event");
   emit("validated-event", { correct: alleRichtig });
@@ -159,10 +195,29 @@ function showSolution(): void {
   loesungGesehen.value = true;
   if (!beantwortet.value) props.question.correctlyAnswered = false;
   emit("answered-event");
+  sendState();
 }
 
-watch(() => props.question, reset);
-onMounted(reset);
+function applyCollabField(fieldId: string, value: unknown): void {
+  if (fieldId !== `${fieldBase()}:mcq`) return;
+  applyState(value);
+}
+
+watch(() => props.question, () => { reset(); if (inSession()) sendState(); });
+onMounted(() => {
+  reset();
+  collabOff = onCollabEvent((ev: any) => {
+    if (ev.kind === 'snapshot') {
+      const v = ev.snapshot?.fields?.[`${fieldBase()}:mcq`];
+      if (v !== undefined) applyState(v);
+    } else if (ev.kind === 'action') {
+      const a = ev.action;
+      const fieldId = a?.payload?.fieldId || a?.fieldId;
+      if (a?.type === 'set-field' && typeof fieldId === 'string') applyCollabField(fieldId, a?.payload?.value);
+    }
+  });
+});
+onBeforeUnmount(() => { collabOff?.(); });
 </script>
 
 <style scoped>
@@ -173,3 +228,8 @@ onMounted(reset);
   background-color: #fc5c5c;
 }
 </style>
+
+
+
+
+
