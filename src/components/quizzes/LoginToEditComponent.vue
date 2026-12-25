@@ -292,7 +292,9 @@ async function onShare() {
     const snap = await createSession(route);
     shareLink.value = buildCollabLink(snap.sessionId, route);
     try { await navigator.clipboard?.writeText(shareLink.value); } catch {}
+    console.info("[quizCollab] Share succeeded, link:", shareLink.value);
   } catch (e: any) {
+    console.error("[quizCollab] Share failed:", e);
     collabError.value = e?.message || String(e);
   } finally {
     sharing.value = false;
@@ -310,7 +312,9 @@ async function onJoin() {
     shareLink.value = buildCollabLink(snap.sessionId, snap.route || undefined);
     navigateToRoute(snap.route);
     collabOpen.value = false;
+    console.info("[quizCollab] Join succeeded, session:", snap.sessionId, "route:", snap.route);
   } catch (e: any) {
+    console.error("[quizCollab] Join failed:", e);
     collabError.value = e?.message || String(e);
   } finally {
     joining.value = false;

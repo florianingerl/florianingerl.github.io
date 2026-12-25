@@ -92,12 +92,14 @@ export function registerUiStateProvider(fn: () => UiState): () => void {
 }
 
 let publishTimer: ReturnType<typeof setTimeout> | null = null;
+let suppressPublishUntil = 0;
 export function publishUiState(immediate = false): void {
-  if (!currentSessionId || !isHost) return;
+  if (!currentSessionId || !isHost || (!immediate && Date.now() < suppressPublishUntil)) return;
   const send = () => {
     publishTimer = null;
     if (!currentSessionId || !isHost) return;
     const state = collectUiState();
+    console.info("[quizCollab] state-push (host)", "fields:", Object.keys(state.fields).length, "text:", Object.keys(state.text).length);
     getSocket().emit("quizsession:state-push", {
       sessionId: currentSessionId,
       clientId: getClientId(),
@@ -120,9 +122,12 @@ function ensureListeners() {
   });
   socket.on("disconnect", () => emitStatus());
   socket.on("quizsession:state-request", () => {
+    console.info("[quizCollab] state-request received, isHost:", isHost, "session:", currentSessionId);
     if (isHost) publishUiState(true);
   });
   socket.on("quizsession:state", (p: { fields?: Record<string, unknown>; text?: Record<string, QuizTextState> }) => {
+    console.info("[quizCollab] state received, fields:", Object.keys(p?.fields ?? {}).length, "text:", Object.keys(p?.text ?? {}).length);
+    suppressPublishUntil = Date.now() + 150;
     if (!currentSnapshot) return;
     if (p?.fields) currentSnapshot.fields = p.fields;
     if (p?.text) currentSnapshot.text = p.text;
@@ -198,9 +203,11 @@ export async function createSession(route: string): Promise<QuizSnapshot> {
     s.timeout(8000).emit("quizsession:create", { route, name: getName(), clientId: getClientId(), token, snapshot: state }, (err: Error | null, res: any) => {
       if (err) return reject(new Error("Collaboration server could not be reached."));
       if (res?.error) return reject(new Error(res.error));
+      console.info("[quizCollab] create OK", res.sessionId, "route", res.snapshot?.route, "fields", Object.keys(res.snapshot?.fields ?? {}).length);
       currentSessionId = res.sessionId;
       currentSnapshot = res.snapshot;
       isHost = true;
+      suppressPublishUntil = Date.now() + 150;
       emitStatus();
       emit({ kind: "snapshot", snapshot: currentSnapshot });
       resolve(res.snapshot as QuizSnapshot);
@@ -216,9 +223,11 @@ export async function joinSession(sessionId: string): Promise<QuizSnapshot> {
     s.timeout(8000).emit("quizsession:join", { sessionId, name: getName(), clientId: getClientId(), token }, (err: Error | null, res: any) => {
       if (err) return reject(new Error("Collaboration server could not be reached."));
       if (res?.error) return reject(new Error(res.error));
+      console.info("[quizCollab] join OK", res.sessionId, "route", res.snapshot?.route, "fields", Object.keys(res.snapshot?.fields ?? {}).length, "text", Object.keys(res.snapshot?.text ?? {}).length);
       currentSessionId = res.sessionId;
       currentSnapshot = res.snapshot;
       isHost = res.snapshot?.hostClientId === getClientId();
+      suppressPublishUntil = Date.now() + 150;
       emitStatus();
       emit({ kind: "snapshot", snapshot: currentSnapshot });
       resolve(res.snapshot as QuizSnapshot);

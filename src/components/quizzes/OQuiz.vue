@@ -377,7 +377,8 @@ const editMode = ref(false);
 const exportOffen = ref(false);
 let applyingCollab = false;
 let collabOff: (() => void) | null = null;
-const collabPrefix = () => `quiz:${quizSchluessel.value || 'default'}`;
+const collabPrefix = () => `quiz:${props.quiz ?? props.quizId ?? 'default'}`;
+const desiredExerciseId = ref<string | null>(null);
 
 // Vollbildmodus: Der Knopf neben An- bzw. Abmelden schaltet das Quiz in den
 // Vollbildmodus. Der Browser verlaesst ihn mit ESC und meldet das ueber das
@@ -707,6 +708,17 @@ const aktuelle = computed<Exercise | undefined>(
   () => displayedQuestions.value[i.value]
 );
 
+watch(displayedQuestions, () => {
+  if (!desiredExerciseId.value || applyingCollab) return;
+  const idx = displayedQuestions.value.findIndex((q) => q._id === desiredExerciseId.value);
+  if (idx !== -1) {
+    applyingCollab = true;
+    try { i.value = idx; } finally { applyingCollab = false; }
+    desiredExerciseId.value = null;
+    void setCurrentTutorial();
+  }
+});
+
 let scoreAnfrage = 0;
 
 function wendeScoreAn(id: string, score: ExerciseScoreResponse): void {
@@ -992,6 +1004,7 @@ function collabFields(): Record<string, unknown> {
   const prefix = collabPrefix() + ":";
   const result: Record<string, unknown> = {
     [prefix + "index"]: i.value,
+    [prefix + "exerciseId"]: aktuelle.value?._id ?? null,
     [prefix + "tab"]: tab.value,
     [prefix + "formOpen"]: formOffen.value,
     [prefix + "editMode"]: editMode.value,
@@ -1004,6 +1017,9 @@ function collabFields(): Record<string, unknown> {
 
 const unregisterUiState = registerUiStateProvider(() => ({ fields: collabFields() }));
 
+watch([i, aktuelle], () => {
+  if (!applyingCollab && inSession()) publishUiState();
+});
 watch([tab, formOffen, editMode], () => emitCollabField());
 watch(
   () => FILTER_COLLAB_KEYS.map((k) => (filter.value as any)[k]),
@@ -1016,7 +1032,15 @@ function applyCollabField(fieldId: string, value: unknown): void {
   const field = fieldId.slice(prefix.length);
   applyingCollab = true;
   try {
-    if (field === 'index' && typeof value === 'number') setIndexInternal(value);
+    if (field === 'exerciseId' && typeof value === 'string') {
+      desiredExerciseId.value = value;
+      const idx = displayedQuestions.value.findIndex((q) => q._id === value);
+      if (idx !== -1) {
+        i.value = idx;
+        desiredExerciseId.value = null;
+      }
+    }
+    else if (field === 'index' && typeof value === 'number' && !desiredExerciseId.value) setIndexInternal(value);
     else if (field === 'tab' && (value === 'exercise' || value === 'tutorial')) tab.value = value;
     else if (field === 'formOpen' && typeof value === 'boolean') formOffen.value = value;
     else if (field === 'editMode' && typeof value === 'boolean') editMode.value = value;
@@ -1031,25 +1055,27 @@ function applyCollabField(fieldId: string, value: unknown): void {
   }
 }
 
-onMounted(() => {
-  collabOff = onCollabEvent((ev: any) => {
-    if (ev.kind === 'snapshot') {
-      const snap = ev.snapshot;
-      if (!snap?.fields) return;
-      const prefix = collabPrefix() + ':';
-      applyingCollab = true;
-      try {
-        for (const [fid, value] of Object.entries(snap.fields)) {
-          if (fid.startsWith(prefix)) applyCollabField(fid, value);
-        }
-      } finally { applyingCollab = false; }
-      void setCurrentTutorial();
-    } else if (ev.kind === 'action') {
-      const a = ev.action;
-      const fieldId = a?.payload?.fieldId || a?.fieldId;
-      if (a?.type === 'set-field' && typeof fieldId === 'string') applyCollabField(fieldId, a?.payload?.value);
+function applyCollabSnapshot(snap: any): void {
+  if (!snap?.fields) return;
+  const prefix = collabPrefix() + ':';
+  const keys = Object.keys(snap.fields).filter((k) => k.startsWith(prefix));
+  console.info("[quizCollab] OQuiz snapshot", props.quiz ?? props.quizId, "prefix", prefix, "matching fields", keys.length, keys);
+  applyingCollab = true;
+  try {
+    for (const [fid, value] of Object.entries(snap.fields)) {
+      if (fid.startsWith(prefix)) applyCollabField(fid, value);
     }
-  });
+  } finally { applyingCollab = false; }
+  void setCurrentTutorial();
+}
+
+collabOff = onCollabEvent((ev: any) => {
+  if (ev.kind === 'snapshot') applyCollabSnapshot(ev.snapshot);
+  else if (ev.kind === 'action') {
+    const a = ev.action;
+    const fieldId = a?.payload?.fieldId || a?.fieldId;
+    if (a?.type === 'set-field' && typeof fieldId === 'string') applyCollabField(fieldId, a?.payload?.value);
+  }
 });
 
 onBeforeUnmount(() => { collabOff?.(); unregisterUiState(); });
