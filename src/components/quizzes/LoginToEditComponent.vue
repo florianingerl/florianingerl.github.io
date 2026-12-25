@@ -50,6 +50,12 @@
             <i class="bi bi-people me-1" aria-hidden="true"></i>
             Share/Join
           </button>
+          <span
+            v-if="sessionId && belongsToThisQuiz(sessionRoute)"
+            class="badge text-bg-info"
+          >
+            Live · {{ participants.length || 1 }} online
+          </span>
           <div v-if="collabOpen" class="collab-panel card shadow-sm">
             <div class="card-body p-2 d-flex flex-column gap-2">
               <fieldset class="border rounded p-2 mb-0">
@@ -139,6 +145,12 @@
             <i class="bi bi-people me-1" aria-hidden="true"></i>
             Join
           </button>
+          <span
+            v-if="sessionId && belongsToThisQuiz(sessionRoute)"
+            class="badge text-bg-info"
+          >
+            Live · {{ participants.length || 1 }} online
+          </span>
           <div v-if="collabOpen" class="collab-panel card shadow-sm">
             <div class="card-body p-2 d-flex flex-column gap-2">
               <fieldset class="border rounded p-2 mb-0">
@@ -239,6 +251,7 @@ const joining = ref(false);
 const sessionId = ref<string | null>(getSessionId());
 const isHost = ref(getIsHost());
 const sessionRoute = ref<string | null>(null);
+const participants = ref<any[]>([]);
 let offStatus: (() => void) | null = null;
 let autoJoinStarted = false;
 
@@ -266,6 +279,7 @@ function syncStatus(s: any) {
   sessionId.value = s.sessionId;
   isHost.value = !!s.isHost;
   sessionRoute.value = s.route;
+  participants.value = s.participants ?? [];
   if (s.sessionId && belongsToThisQuiz(s.route)) {
     shareLink.value = buildCollabLink(s.sessionId, s.route || undefined);
   } else if (!s.sessionId) {
