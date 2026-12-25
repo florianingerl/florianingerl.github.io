@@ -26,7 +26,7 @@ import { computed, onMounted, onBeforeUnmount, ref, watch } from "vue";
 import type { Exercise, Lang, Option } from "@/types/quiz";
 import { renderRichText } from "@/utils/richText";
 import MExerciseFeedback from "../molecules/MExerciseFeedback.vue";
-import { inSession, onCollabEvent, sendAction } from "@/utils/quizCollab";
+import { inSession, onCollabEvent, registerUiStateProvider, sendAction } from "@/utils/quizCollab";
 
 const props = defineProps<{ question: Exercise; lg?: Lang }>();
 const emit = defineEmits<{
@@ -102,6 +102,16 @@ function reset(): void {
   optionen.value = quellOptionen().map((o, idx) => ({ ...o, checked: false, _oi: idx }));
   shuffle(optionen.value);
 }
+
+const unregisterUiState = registerUiStateProvider(() => ({
+  fields: {
+    [`${fieldBase()}:mcq`]: {
+      checked: optionen.value.map((o) => ({ oi: o._oi, checked: !!o.checked })),
+      answered: props.question.correctlyAnswered,
+      solution: loesungGesehen.value,
+    },
+  },
+}));
 
 function sendState(): void {
   if (applyingCollab || !inSession()) return;
@@ -217,7 +227,7 @@ onMounted(() => {
     }
   });
 });
-onBeforeUnmount(() => { collabOff?.(); });
+onBeforeUnmount(() => { collabOff?.(); unregisterUiState(); });
 </script>
 
 <style scoped>

@@ -13,6 +13,7 @@ export type QuizSnapshot = {
 };
 export type QuizAction = { actionId: string; actorId?: string; fieldId?: string; type: string; payload: any; ts?: number };
 export type TextOp = { type: "insert" | "delete"; pos: number; text?: string; count?: number };
+export type UiState = { fields?: Record<string, unknown>; text?: Record<string, QuizTextState> };
 
 let currentSessionId: string | null = null;
 let currentSnapshot: QuizSnapshot | null = null;
@@ -20,6 +21,7 @@ let isHost = false;
 let listenersBound = false;
 const listeners = new Set<(ev: any) => void>();
 const statusListeners = new Set<(s: any) => void>();
+const stateProviders = new Set<() => UiState>();
 
 export function applyOneOp(value: string, op: TextOp): string {
   if (op.type === "insert") {
@@ -53,24 +55,79 @@ function applyAction(snapshot: QuizSnapshot, action: QuizAction): void {
   }
 }
 
-function emit(ev: any) { for (const fn of listeners) fn(ev); }
-function emitStatus() {
-  const s = {
+function status() {
+  return {
     connected: getSocket().connected,
     sessionId: currentSessionId,
     isHost,
     participants: currentSnapshot?.participants ?? [],
     route: currentSnapshot?.route ?? null,
   };
+}
+
+function emit(ev: any) { for (const fn of listeners) fn(ev); }
+function emitStatus() {
+  const s = status();
   for (const fn of statusListeners) fn(s);
+}
+
+export function collectUiState(): { fields: Record<string, unknown>; text: Record<string, QuizTextState> } {
+  const fields: Record<string, unknown> = {};
+  const text: Record<string, QuizTextState> = {};
+  for (const provider of stateProviders) {
+    try {
+      const part = provider();
+      if (part?.fields) Object.assign(fields, part.fields);
+      if (part?.text) Object.assign(text, part.text);
+    } catch (e) {
+      console.warn("Could not collect collaboration UI state:", e);
+    }
+  }
+  return { fields, text };
+}
+
+export function registerUiStateProvider(fn: () => UiState): () => void {
+  stateProviders.add(fn);
+  return () => stateProviders.delete(fn);
+}
+
+let publishTimer: ReturnType<typeof setTimeout> | null = null;
+export function publishUiState(immediate = false): void {
+  if (!currentSessionId || !isHost) return;
+  const send = () => {
+    publishTimer = null;
+    if (!currentSessionId || !isHost) return;
+    const state = collectUiState();
+    getSocket().emit("quizsession:state-push", {
+      sessionId: currentSessionId,
+      clientId: getClientId(),
+      fields: state.fields,
+      text: state.text,
+    }, () => {});
+  };
+  if (publishTimer) clearTimeout(publishTimer);
+  if (immediate) send();
+  else publishTimer = setTimeout(send, 40);
 }
 
 function ensureListeners() {
   if (listenersBound) return;
   const socket = getSocket();
   listenersBound = true;
-  socket.on("connect", () => emitStatus());
+  socket.on("connect", () => {
+    emitStatus();
+    if (currentSessionId && isHost) publishUiState(true);
+  });
   socket.on("disconnect", () => emitStatus());
+  socket.on("quizsession:state-request", () => {
+    if (isHost) publishUiState(true);
+  });
+  socket.on("quizsession:state", (p: { fields?: Record<string, unknown>; text?: Record<string, QuizTextState> }) => {
+    if (!currentSnapshot) return;
+    if (p?.fields) currentSnapshot.fields = p.fields;
+    if (p?.text) currentSnapshot.text = p.text;
+    emit({ kind: "snapshot", snapshot: currentSnapshot });
+  });
   socket.on("quizsession:action", (action: QuizAction) => {
     if (!currentSnapshot) return;
     applyAction(currentSnapshot, action);
@@ -97,12 +154,16 @@ function ensureListeners() {
 }
 
 export function onCollabEvent(fn: (ev: any) => void): () => void { ensureListeners(); listeners.add(fn); return () => listeners.delete(fn); }
-export function onCollabStatus(fn: (s: any) => void): () => void { ensureListeners(); statusListeners.add(fn); fn({ connected: getSocket().connected, sessionId: currentSessionId, isHost, participants: currentSnapshot?.participants ?? [], route: currentSnapshot?.route ?? null }); return () => statusListeners.delete(fn); }
+export function onCollabStatus(fn: (s: any) => void): () => void { ensureListeners(); statusListeners.add(fn); fn(status()); return () => statusListeners.delete(fn); }
 
 export function getClientId(): string {
-  const k = "quizCollabClientId";
-  let id = localStorage.getItem(k);
-  if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem(k, id); }
+  const k = "quizCollabTabClientId";
+  let id: string | null = null;
+  try { id = sessionStorage.getItem(k); } catch { /* private mode */ }
+  if (!id) {
+    id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    try { sessionStorage.setItem(k, id); } catch { /* ignore */ }
+  }
   return id;
 }
 
@@ -111,12 +172,30 @@ export function getName(): string {
 }
 export function setName(name: string) { localStorage.setItem("quizCollabName", name); }
 
-export async function createSession(route: string, snapshot?: { fields?: Record<string, unknown>; text?: Record<string, QuizTextState> }): Promise<QuizSnapshot> {
+export function buildCollabLink(id: string, route?: string): string {
+  const url = new URL(route && route.startsWith("http") ? route : `${window.location.origin}${route || window.location.pathname + window.location.search + window.location.hash}`);
+  url.searchParams.set("collab", id);
+  return url.toString();
+}
+
+export function parseCollabId(input: string): string {
+  const raw = (input || "").trim();
+  if (!raw) return "";
+  try {
+    const u = new URL(raw, window.location.origin);
+    return u.searchParams.get("collab")?.trim() || raw;
+  } catch {
+    return raw;
+  }
+}
+
+export async function createSession(route: string): Promise<QuizSnapshot> {
   ensureListeners();
   const s = getSocket();
   const token = getToken();
+  const state = collectUiState();
   return await new Promise((resolve, reject) => {
-    s.timeout(8000).emit("quizsession:create", { route, name: getName(), clientId: getClientId(), token, snapshot }, (err: Error | null, res: any) => {
+    s.timeout(8000).emit("quizsession:create", { route, name: getName(), clientId: getClientId(), token, snapshot: state }, (err: Error | null, res: any) => {
       if (err) return reject(new Error("Collaboration server could not be reached."));
       if (res?.error) return reject(new Error(res.error));
       currentSessionId = res.sessionId;
@@ -161,7 +240,6 @@ export function getSessionId(): string | null { return currentSessionId; }
 export function getSnapshot(): QuizSnapshot | null { return currentSnapshot; }
 export function getIsHost(): boolean { return isHost; }
 export function inSession(): boolean { return !!currentSessionId; }
-export function isHostClient(): boolean { return !currentSessionId || isHost; }
 
 function actionId(): string { return getClientId() + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8); }
 
@@ -171,6 +249,7 @@ export function sendAction(type: string, payload: any): void {
   const action: QuizAction = { actionId: actionId(), actorId: getClientId(), fieldId: payload?.fieldId, type, payload, ts: Date.now() };
   applyAction(currentSnapshot, action);
   getSocket().emit("quizsession:action", { sessionId: currentSessionId, clientId: getClientId(), action }, () => {});
+  if (isHost) publishUiState();
 }
 
 export function sendTextSet(fieldId: string, value: string): void {

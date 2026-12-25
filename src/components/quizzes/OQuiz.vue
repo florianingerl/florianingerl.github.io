@@ -34,6 +34,7 @@
         :can-edit="!!aktuelle && darfAendern"
         :can-delete="tab === 'tutorial' ? darfTopicLoeschen : !!aktuelle?._id && darfAendern"
         :delete-label="tab === 'tutorial' ? 'Delete the topic and all its exercises' : undefined"
+        :quiz-anker="props.quiz ? QUIZ_ANKER[props.quiz] : ''"
         @create-clicked="oeffneFormular(false)"
         @edit-clicked="oeffneFormular(true)"
         @delete-clicked="loeschen"
@@ -257,7 +258,7 @@ import VueSignUp from "./VueSignUp.vue";
 import VueLogin from "./VueLogin.vue";
 import VueProfile from "./VueProfile.vue";
 import VueFilterDialog from "./VueFilterDialog.vue";
-import { getIsHost, inSession, onCollabEvent, sendAction } from "@/utils/quizCollab";
+import { getIsHost, inSession, onCollabEvent, publishUiState, registerUiStateProvider } from "@/utils/quizCollab";
 import FilterComponent from "./FilterComponent.vue";
 import LoginToEditComponent from "./LoginToEditComponent.vue";
 import { QUIZ_ANKER } from "./quizAnker";
@@ -897,20 +898,20 @@ function setIndexInternal(index: number): void {
     i.value = index;
 }
 
-function emitCollabField(field: string, value: unknown): void {
+function emitCollabField(): void {
   if (applyingCollab || !inSession()) return;
-  sendAction("set-field", { fieldId: `${collabPrefix()}:${field}`, value });
+  publishUiState();
 }
 
 function springe(delta: number): void {
   const next = Math.min(Math.max(i.value + delta, 0), letzterIndex.value);
   setIndexInternal(next);
-  emitCollabField('index', i.value);
+  emitCollabField();
 }
 
 function waehleIndex(index: number): void {
   setIndexInternal(index);
-  emitCollabField('index', i.value);
+  emitCollabField();
 }
 
 // Tastatur-Navigation zwischen den Aufgaben: Pfeil links/rechts bewegt um
@@ -970,12 +971,44 @@ watch(
     filter.value.caseSensitive,
   ],
   () => {
+    if (applyingCollab) return;
     i.value = 0;
     setCurrentTutorial();
   }
 );
 
-watch(tab, (v) => emitCollabField('tab', v));
+const FILTER_COLLAB_KEYS = [
+  "scope",
+  "topicId",
+  "school",
+  "type",
+  "creator",
+  "origin",
+  "word",
+  "caseSensitive",
+] as const;
+
+function collabFields(): Record<string, unknown> {
+  const prefix = collabPrefix() + ":";
+  const result: Record<string, unknown> = {
+    [prefix + "index"]: i.value,
+    [prefix + "tab"]: tab.value,
+    [prefix + "formOpen"]: formOffen.value,
+    [prefix + "editMode"]: editMode.value,
+  };
+  for (const key of FILTER_COLLAB_KEYS) {
+    result[prefix + "filter:" + key] = (filter.value as any)[key];
+  }
+  return result;
+}
+
+const unregisterUiState = registerUiStateProvider(() => ({ fields: collabFields() }));
+
+watch([tab, formOffen, editMode], () => emitCollabField());
+watch(
+  () => FILTER_COLLAB_KEYS.map((k) => (filter.value as any)[k]),
+  () => emitCollabField(),
+);
 
 function applyCollabField(fieldId: string, value: unknown): void {
   const prefix = collabPrefix() + ':';
@@ -985,6 +1018,14 @@ function applyCollabField(fieldId: string, value: unknown): void {
   try {
     if (field === 'index' && typeof value === 'number') setIndexInternal(value);
     else if (field === 'tab' && (value === 'exercise' || value === 'tutorial')) tab.value = value;
+    else if (field === 'formOpen' && typeof value === 'boolean') formOffen.value = value;
+    else if (field === 'editMode' && typeof value === 'boolean') editMode.value = value;
+    else if (field.startsWith('filter:')) {
+      const key = field.slice('filter:'.length);
+      if ((FILTER_COLLAB_KEYS as readonly string[]).includes(key)) {
+        (filter.value as any)[key] = value;
+      }
+    }
   } finally {
     applyingCollab = false;
   }
@@ -994,15 +1035,15 @@ onMounted(() => {
   collabOff = onCollabEvent((ev: any) => {
     if (ev.kind === 'snapshot') {
       const snap = ev.snapshot;
-      if (!snap) return;
+      if (!snap?.fields) return;
       const prefix = collabPrefix() + ':';
       applyingCollab = true;
       try {
-        const idx = snap.fields[prefix + 'index'];
-        const t = snap.fields[prefix + 'tab'];
-        if (typeof idx === 'number') setIndexInternal(idx);
-        if (t === 'exercise' || t === 'tutorial') tab.value = t;
+        for (const [fid, value] of Object.entries(snap.fields)) {
+          if (fid.startsWith(prefix)) applyCollabField(fid, value);
+        }
       } finally { applyingCollab = false; }
+      void setCurrentTutorial();
     } else if (ev.kind === 'action') {
       const a = ev.action;
       const fieldId = a?.payload?.fieldId || a?.fieldId;
@@ -1011,7 +1052,7 @@ onMounted(() => {
   });
 });
 
-onBeforeUnmount(() => { collabOff?.(); });
+onBeforeUnmount(() => { collabOff?.(); unregisterUiState(); });
 
 async function setCurrentTutorial() {
   if(displayedQuestions.value.length == 0){

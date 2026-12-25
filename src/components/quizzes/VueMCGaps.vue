@@ -63,7 +63,7 @@ import { renderRichText } from "@/utils/richText";
 import { spreche, stoppeSprechen } from "@/utils/speech";
 import { useAuthStore } from "@/stores/auth";
 import MExerciseFeedback from "../molecules/MExerciseFeedback.vue";
-import { inSession, onCollabEvent, sendAction, sendTextSet, type TextOp } from "@/utils/quizCollab";
+import { inSession, onCollabEvent, registerUiStateProvider, sendAction, sendTextSet, type TextOp } from "@/utils/quizCollab";
 
 const props = defineProps<{
   exercise: Exercise
@@ -82,6 +82,21 @@ const validated = ref(false);
 let applyingCollab = false;
 let collabOff: (() => void) | null = null;
 const fieldBase = () => `gaps:${props.exercise._id ?? props.exercise.gapText ?? 'g'}`;
+
+const unregisterUiState = registerUiStateProvider(() => {
+  const fields: Record<string, unknown> = {
+    [`${fieldBase()}:state`]: {
+      guesses: (props.exercise.gaps ?? []).map((g) => g.guess ?? ""),
+      answered: props.exercise.correctlyAnswered,
+      validated: validated.value,
+    },
+  };
+  const text: Record<string, { value: string; rev: number }> = {};
+  (props.exercise.gaps ?? []).forEach((g, gi) => {
+    text[`${fieldBase()}:gap:${gi}`] = { value: g.guess ?? "", rev: 0 };
+  });
+  return { fields, text };
+});
 
 function sendGapsState(): void {
   if (applyingCollab || !inSession()) return;
@@ -361,7 +376,7 @@ onMounted(() => {
     }
   });
 });
-onBeforeUnmount(() => { collabOff?.(); });
+onBeforeUnmount(() => { collabOff?.(); unregisterUiState(); });
 </script>
 
 <style scoped>

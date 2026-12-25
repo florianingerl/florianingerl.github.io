@@ -42,7 +42,8 @@
         <div class="collab-wrap">
           <button
             type="button"
-            class="btn btn-outline-secondary btn-sm"
+            class="btn btn-sm"
+            :class="sessionId && belongsToThisQuiz(sessionRoute) ? 'btn-success' : 'btn-outline-secondary'"
             title="Share or join a collaboration session"
             @click="collabOpen = !collabOpen"
           >
@@ -82,7 +83,7 @@
                 </div>
               </fieldset>
               <div v-if="collabError" class="text-danger small">{{ collabError }}</div>
-              <div v-if="sessionId" class="small text-muted">
+              <div v-if="sessionId && belongsToThisQuiz(sessionRoute)" class="small text-muted">
                 Session active<span v-if="isHost"> (host)</span><span v-else> (guest)</span>
                 · <button type="button" class="btn btn-link btn-sm p-0 align-baseline" @click="onLeave">Leave</button>
               </div>
@@ -130,7 +131,8 @@
         <div class="collab-wrap">
           <button
             type="button"
-            class="btn btn-outline-secondary btn-sm"
+            class="btn btn-sm"
+            :class="sessionId && belongsToThisQuiz(sessionRoute) ? 'btn-success' : 'btn-outline-secondary'"
             title="Join a collaboration session"
             @click="collabOpen = !collabOpen"
           >
@@ -154,7 +156,7 @@
                 </div>
               </fieldset>
               <div v-if="collabError" class="text-danger small">{{ collabError }}</div>
-              <div v-if="sessionId" class="small text-muted">
+              <div v-if="sessionId && belongsToThisQuiz(sessionRoute)" class="small text-muted">
                 Session active (guest)
                 · <button type="button" class="btn btn-link btn-sm p-0 align-baseline" @click="onLeave">Leave</button>
               </div>
@@ -187,16 +189,18 @@
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useAuthStore } from "@/stores/auth";
 import {
+  buildCollabLink,
   createSession,
   getSessionId,
   getIsHost,
   joinSession,
   leaveSession,
   onCollabStatus,
+  parseCollabId,
   setName,
 } from "@/utils/quizCollab";
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     // Das Formular zum Anlegen/Bearbeiten ist offen: die Knopfe bleiben aus.
     formOpen?: boolean;
@@ -204,12 +208,14 @@ withDefaults(
     canEdit?: boolean;
     canDelete?: boolean;
     deleteLabel?: string;
+    quizAnker?: string;
   }>(),
   {
     formOpen: false,
     canEdit: false,
     canDelete: false,
     deleteLabel: "Delete the exercise",
+    quizAnker: "",
   }
 );
 
@@ -232,12 +238,39 @@ const sharing = ref(false);
 const joining = ref(false);
 const sessionId = ref<string | null>(getSessionId());
 const isHost = ref(getIsHost());
+const sessionRoute = ref<string | null>(null);
 let offStatus: (() => void) | null = null;
+let autoJoinStarted = false;
+
+function routeHash(route: string | null): string {
+  if (!route) return "";
+  const idx = route.indexOf("#");
+  return idx === -1 ? "" : route.slice(idx);
+}
+
+function belongsToThisQuiz(route: string | null): boolean {
+  if (!props.quizAnker) return true;
+  const hash = routeHash(route).split("?")[0];
+  return !hash || hash === `#${props.quizAnker}`;
+}
+
+function navigateToRoute(route: string | null): void {
+  const hash = routeHash(route);
+  if (!hash) return;
+  if (!window.location.hash || window.location.hash.split("?")[0] === "#") {
+    window.location.hash = hash;
+  }
+}
 
 function syncStatus(s: any) {
   sessionId.value = s.sessionId;
   isHost.value = !!s.isHost;
-  if (s.sessionId) shareLink.value = buildLink(s.sessionId);
+  sessionRoute.value = s.route;
+  if (s.sessionId && belongsToThisQuiz(s.route)) {
+    shareLink.value = buildCollabLink(s.sessionId, s.route || undefined);
+  } else if (!s.sessionId) {
+    shareLink.value = "";
+  }
 }
 
 onMounted(() => {
@@ -250,23 +283,6 @@ onBeforeUnmount(() => { offStatus?.(); });
 watch(() => auth.user?.name, (n) => { if (n) setName(n); }, { immediate: true });
 watch(() => auth.user?.email, (e) => { if (e && !auth.user?.name) setName(e); }, { immediate: true });
 
-function buildLink(id: string): string {
-  const url = new URL(window.location.href);
-  url.searchParams.set("collab", id);
-  return url.toString();
-}
-
-function parseSessionId(input: string): string {
-  const raw = (input || "").trim();
-  if (!raw) return "";
-  try {
-    const u = new URL(raw, window.location.origin);
-    return u.searchParams.get("collab") || raw;
-  } catch {
-    return raw;
-  }
-}
-
 async function onShare() {
   collabError.value = "";
   sharing.value = true;
@@ -274,7 +290,7 @@ async function onShare() {
     if (auth.user?.name) setName(auth.user.name);
     const route = window.location.pathname + window.location.search + window.location.hash;
     const snap = await createSession(route);
-    shareLink.value = buildLink(snap.sessionId);
+    shareLink.value = buildCollabLink(snap.sessionId, route);
     try { await navigator.clipboard?.writeText(shareLink.value); } catch {}
   } catch (e: any) {
     collabError.value = e?.message || String(e);
@@ -285,13 +301,15 @@ async function onShare() {
 
 async function onJoin() {
   collabError.value = "";
-  const id = parseSessionId(joinLinkInput.value);
+  const id = parseCollabId(joinLinkInput.value);
   if (!id) { collabError.value = "Please paste a collaboration link."; return; }
   joining.value = true;
   try {
     if (auth.user?.name) setName(auth.user.name);
-    await joinSession(id);
-    shareLink.value = buildLink(id);
+    const snap = await joinSession(id);
+    shareLink.value = buildCollabLink(snap.sessionId, snap.route || undefined);
+    navigateToRoute(snap.route);
+    collabOpen.value = false;
   } catch (e: any) {
     collabError.value = e?.message || String(e);
   } finally {
@@ -308,12 +326,16 @@ function onLeave() {
 async function autoJoinFromUrl() {
   const url = new URL(window.location.href);
   const id = url.searchParams.get("collab");
-  if (!id || getSessionId() === id) return;
+  if (!id || autoJoinStarted || getSessionId() === id) return;
+  const hash = window.location.hash.split("?")[0];
+  if (props.quizAnker && hash && hash !== `#${props.quizAnker}`) return;
+  autoJoinStarted = true;
   joinLinkInput.value = id;
   try {
     if (auth.user?.name) setName(auth.user.name);
-    await joinSession(id);
-    shareLink.value = buildLink(id);
+    const snap = await joinSession(id);
+    shareLink.value = buildCollabLink(snap.sessionId, snap.route || undefined);
+    navigateToRoute(snap.route);
   } catch (e: any) {
     collabError.value = e?.message || String(e);
     collabOpen.value = true;
