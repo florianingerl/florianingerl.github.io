@@ -160,10 +160,11 @@
         :editMode="editMode"
         :schools="verfuegbareSchulen"
         :vollbild="istVollbild"
+        :collab-prefix="collabPrefix()"
         @new-exercise-created="gespeichert"
         @school-created="schuleHinzugefuegt"
         @topic-created="themaErstellt"
-        @cancel-clicked="formOffen = false"
+        @cancel-clicked="formularAbbrechen"
       />
 
        <VueNewTopic
@@ -171,8 +172,8 @@
         style="flex-grow: 1;"
         :questionOfQuiz="aktuelle"
         :vollbild="istVollbild"
-        @cancel-clicked="formOffen = false"
-        @tutorial-saved="formOffen = false; tutorialGespeichert($event)"
+        @cancel-clicked="formularAbbrechen"
+        @tutorial-saved="formularAbbrechen(); tutorialGespeichert($event)"
       />
     </div>     <!-- End of div formOpen-->     
 
@@ -258,7 +259,7 @@ import VueSignUp from "./VueSignUp.vue";
 import VueLogin from "./VueLogin.vue";
 import VueProfile from "./VueProfile.vue";
 import VueFilterDialog from "./VueFilterDialog.vue";
-import { getIsHost, inSession, onCollabEvent, publishUiState, registerUiStateProvider } from "@/utils/quizCollab";
+import { getIsHost, inSession, onCollabEvent, publishUiState, registerUiStateProvider, sendAction } from "@/utils/quizCollab";
 import FilterComponent from "./FilterComponent.vue";
 import LoginToEditComponent from "./LoginToEditComponent.vue";
 import { QUIZ_ANKER } from "./quizAnker";
@@ -1080,6 +1081,15 @@ collabOff = onCollabEvent((ev: any) => {
     const a = ev.action;
     const fieldId = a?.payload?.fieldId || a?.fieldId;
     if (a?.type === 'set-field' && typeof fieldId === 'string') applyCollabField(fieldId, a?.payload?.value);
+    else if (a?.type === 'exercise-saved' && a?.payload?.exercise) {
+      const gespeicherte = a.payload.exercise as Exercise;
+      const j = questions.value.findIndex((q) => q._id === gespeicherte._id);
+      if (a.payload.bearbeiten) {
+        if (j !== -1) questions.value[j] = gespeicherte;
+      } else if (j === -1) {
+        questions.value.push(gespeicherte);
+      }
+    }
   }
 });
 
@@ -1382,6 +1392,18 @@ function oeffneFormular(bearbeiten: boolean): void {
   formOffen.value = true;
 }
 
+function formularAbbrechen(): void {
+  beginCollabApply();
+  try {
+    formOffen.value = false;
+  } finally {
+    endCollabApply();
+  }
+  if (inSession()) {
+    sendAction("set-field", { fieldId: collabPrefix() + ":formOpen", value: false });
+  }
+}
+
 async function gespeichert(ex: Exercise): Promise<void> {
   console.log("Exercise to be inserted:");
   console.log(ex);
@@ -1408,8 +1430,11 @@ async function gespeichert(ex: Exercise): Promise<void> {
     } else {
       questions.value.push(neu);
     }
+    if (inSession()) {
+      sendAction("exercise-saved", { exercise: neu, bearbeiten });
+    }
     editMode.value = false;
-    formOffen.value = false;
+    formularAbbrechen();
 
     showSuccessToast(
       bearbeiten ? "toasts.exerciseUpdated" : "toasts.exerciseCreated"
@@ -1435,6 +1460,9 @@ async function gespeichert(ex: Exercise): Promise<void> {
       displayedQuestions.value.findIndex((q) => q._id === neu._id),
       0
     );
+    if (inSession()) {
+      sendAction("set-field", { fieldId: collabPrefix() + ":index", value: i.value });
+    }
   } catch (e) {
     if (sitzungAbgelaufen(e)) return;
     // Bei 403 zeigt der Server den Grund (fremde Aufgabe), deshalb wird

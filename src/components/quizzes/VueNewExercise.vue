@@ -55,7 +55,9 @@
 
     <div style="display:flex; flex-direction: row; gap: 2px;" class="mb-3 mt-3">
       <label>Instruction/Question:</label>
-      <input style="flex-grow:1;" v-model="exercise.questionOrInstruction" type="text" class="form-control" />
+      <input style="flex-grow:1;" v-model="exercise.questionOrInstruction" type="text" class="form-control"
+        :data-collab-field="collabTextKey('questionOrInstruction')"
+        @input="onCollabTextInput('questionOrInstruction', $event)" />
     </div>
 
     <Splitter style="flex-grow: 1;">
@@ -70,6 +72,8 @@
         <textarea style="display: block; width: 100%; height: 100%; box-sizing: border-box;"
           v-if="exercise.type === 'gapText'"
           v-model="exercise.gapText"
+          :data-collab-field="collabTextKey('gapText')"
+          @input="onCollabTextInput('gapText', $event)"
           rows="3"
         ></textarea>
 
@@ -307,7 +311,17 @@
 import Splitter from 'primevue/splitter'
 import SplitterPanel from 'primevue/splitterpanel'
 
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  getIsHost,
+  getSnapshot,
+  inSession,
+  onCollabEvent,
+  publishUiState,
+  registerUiStateProvider,
+  sendAction,
+  sendTextSet,
+} from '@/utils/quizCollab'
 import OImageChooserAndDisplayer from '@/components/organisms/OImageChooserAndDisplayer.vue'
 import OTopicChooserAndCreator from '@/components/organisms/OTopicChooserAndCreator.vue'
 import OSchoolChooserAndCreator from '@/components/organisms/OSchoolChooserAndCreator.vue'
@@ -334,6 +348,9 @@ const props = defineProps<{
   schools?: School[]
   // Im Vollbildmodus fuellt der Splitter die verfuegbare Hoehe.
   vollbild?: boolean
+  // Praefix der Kollaborations-Sitzung, damit mehrere Quizze auf einer Seite
+  // eigene Formularzustaende haben.
+  collabPrefix?: string
 }>()
 
 const emit = defineEmits<{
@@ -631,6 +648,167 @@ function save(): void {
   emit('new-exercise-created', exercise.value)
 }
 
+const collabActive = computed(() => !!props.collabPrefix && inSession());
+const collabFormKey = computed(() =>
+  props.collabPrefix ? `${props.collabPrefix}:newExercise:form` : '',
+);
+const collabTextKey = (name: string) =>
+  props.collabPrefix ? `${props.collabPrefix}:newExercise:text:${name}` : '';
+const collabTextNames = ['questionOrInstruction', 'gapText'] as const;
+type CollabTextName = (typeof collabTextNames)[number];
+
+let applyingCollab = false;
+let lastFormJson = '';
+let collabOff: (() => void) | null = null;
+
+function readCollabText(name: CollabTextName): string {
+  return name === 'gapText'
+    ? exercise.value.gapText ?? ''
+    : exercise.value.questionOrInstruction ?? '';
+}
+
+function formState(): Record<string, unknown> {
+  const { questionOrInstruction: _q, gapText: _g, ...rest } = exercise.value;
+  return {
+    exercise: rest,
+    gewaehlteSchule: gewaehlteSchule.value,
+    gewaehltesThema: gewaehltesThema.value,
+    newOption: newOption.value,
+    allOptions: [...allOptions.value],
+    selectedIndex: selectedIndex.value,
+    editingOptionIndex: editingOptionIndex.value,
+    wordOrderSentence: wordOrderSentence.value,
+    translationSentence: translationSentence.value,
+    translationSolution: translationSolution.value,
+    correctOrderSentences: [...correctOrderSentences.value],
+    correctOrderSelectedIndex: correctOrderSelectedIndex.value,
+    newCorrectOrderSentence: newCorrectOrderSentence.value,
+    programmingLanguage: programmingLanguage.value,
+    programmingSolution: programmingSolution.value,
+    programmingTestcases: programmingTestcases.value,
+    sentences: sentences.value.map((s) => ({ ...s })),
+  };
+}
+
+function sendFormState(): void {
+  if (!collabActive.value || applyingCollab) return;
+  const json = JSON.stringify(formState());
+  if (json === lastFormJson) return;
+  lastFormJson = json;
+  sendAction('set-field', { fieldId: collabFormKey.value, value: JSON.parse(json) });
+}
+
+function applyFormState(value: unknown): void {
+  const state = value as Record<string, unknown> | null | undefined;
+  if (!state || typeof state !== 'object') return;
+  applyingCollab = true;
+  try {
+    const ex = state.exercise as Partial<Exercise> | undefined;
+    if (ex && typeof ex === 'object') {
+      const { questionOrInstruction: _q, gapText: _g, ...rest } = ex;
+      exercise.value = {
+        ...exercise.value,
+        ...rest,
+        questionOrInstruction: exercise.value.questionOrInstruction ?? '',
+        gapText: exercise.value.gapText ?? '',
+      } as Exercise;
+    }
+    if (typeof state.gewaehlteSchule === 'string') gewaehlteSchule.value = state.gewaehlteSchule;
+    if (typeof state.gewaehltesThema === 'string') gewaehltesThema.value = state.gewaehltesThema;
+    if (typeof state.newOption === 'string') newOption.value = state.newOption;
+    if (Array.isArray(state.allOptions)) allOptions.value = [...(state.allOptions as string[])];
+    if ('selectedIndex' in state) selectedIndex.value = state.selectedIndex as number | null;
+    if ('editingOptionIndex' in state) editingOptionIndex.value = state.editingOptionIndex as number | null;
+    if (typeof state.wordOrderSentence === 'string') wordOrderSentence.value = state.wordOrderSentence;
+    if (typeof state.translationSentence === 'string') translationSentence.value = state.translationSentence;
+    if (typeof state.translationSolution === 'string') translationSolution.value = state.translationSolution;
+    if (Array.isArray(state.correctOrderSentences)) {
+      correctOrderSentences.value = [...(state.correctOrderSentences as string[])];
+    }
+    if ('correctOrderSelectedIndex' in state) {
+      correctOrderSelectedIndex.value = state.correctOrderSelectedIndex as number | null;
+    }
+    if (typeof state.newCorrectOrderSentence === 'string') {
+      newCorrectOrderSentence.value = state.newCorrectOrderSentence;
+    }
+    if (typeof state.programmingLanguage === 'string') {
+      programmingLanguage.value = state.programmingLanguage as ProgrammingLanguage;
+    }
+    if (typeof state.programmingSolution === 'string') programmingSolution.value = state.programmingSolution;
+    if (typeof state.programmingTestcases === 'string') programmingTestcases.value = state.programmingTestcases;
+    if (Array.isArray(state.sentences)) {
+      sentences.value = (state.sentences as TwoPartSentences[]).map((s) => ({ ...s }));
+    }
+    lastFormJson = JSON.stringify(formState());
+  } finally {
+    applyingCollab = false;
+  }
+}
+
+function applyCollabText(fieldId: string, value: string): void {
+  const prefix = `${props.collabPrefix}:newExercise:text:`;
+  if (!props.collabPrefix || !fieldId.startsWith(prefix)) return;
+  const name = fieldId.slice(prefix.length) as CollabTextName;
+  if (!collabTextNames.includes(name)) return;
+  applyingCollab = true;
+  try {
+    if (name === 'gapText') exercise.value.gapText = value;
+    else exercise.value.questionOrInstruction = value;
+    const el = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+      `[data-collab-field="${CSS.escape(fieldId)}"]`,
+    );
+    if (el && el.value !== value) {
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      el.value = value;
+      if (document.activeElement === el && start !== null && end !== null) {
+        el.setSelectionRange(start, end);
+      }
+    }
+  } finally {
+    applyingCollab = false;
+  }
+}
+
+function onCollabTextInput(name: CollabTextName, event: Event): void {
+  const el = event.target;
+  if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return;
+  if (!collabActive.value) return;
+  sendTextSet(collabTextKey(name), el.value);
+}
+
+function applyCollabSnapshot(snap: any): void {
+  if (!snap) return;
+  const formKey = collabFormKey.value;
+  if (formKey && snap.fields && snap.fields[formKey] !== undefined) {
+    applyFormState(snap.fields[formKey]);
+  }
+  for (const [fid, t] of Object.entries<any>(snap.text ?? {})) {
+    applyCollabText(fid, t?.value ?? '');
+  }
+}
+
+const unregisterUiState = registerUiStateProvider(() => {
+  if (!collabActive.value) return {};
+  const fields: Record<string, unknown> = {
+    [collabFormKey.value]: formState(),
+  };
+  const text: Record<string, { value: string; rev: number }> = {};
+  for (const name of collabTextNames) {
+    text[collabTextKey(name)] = { value: readCollabText(name), rev: 0 };
+  }
+  return { fields, text };
+});
+
+watch(
+  () => JSON.stringify(formState()),
+  (json) => {
+    if (collabActive.value && !applyingCollab && json !== lastFormJson) {
+      sendFormState();
+    }
+  },
+);
+
 onMounted(async () => {
   if (!props.questionOfQuiz) return
   // Beim Bearbeiten wird die Frage mit ihrer _id Ǭber��nomen, beim Anlegen nur als Vorlage ohne _id
@@ -658,6 +836,32 @@ onMounted(async () => {
   programmingSolution.value = props.questionOfQuiz.function ?? ''
   programmingTestcases.value = props.questionOfQuiz.testcases ?? ''
 })
+
+onMounted(() => {
+  const snap = getSnapshot();
+  if (snap) applyCollabSnapshot(snap);
+  if (collabActive.value && getIsHost()) {
+    sendFormState();
+    publishUiState(true);
+  }
+  collabOff = onCollabEvent((ev: any) => {
+    if (ev.kind === 'snapshot') applyCollabSnapshot(ev.snapshot);
+    else if (ev.kind === 'action') {
+      const a = ev.action;
+      const fieldId = a?.payload?.fieldId || a?.fieldId;
+      if (a?.type === 'set-field' && fieldId === collabFormKey.value) {
+        applyFormState(a?.payload?.value);
+      }
+    } else if (ev.kind === 'text-set' || ev.kind === 'text-op') {
+      applyCollabText(ev.fieldId, ev.value ?? '');
+    }
+  });
+});
+
+onBeforeUnmount(() => {
+  collabOff?.();
+  unregisterUiState();
+});
 </script>
 
 <style scoped>
