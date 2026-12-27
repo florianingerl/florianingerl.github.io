@@ -282,6 +282,91 @@ describe("VueNewExercise: Multiple-Choice-Aufgabe bearbeiten", () => {
       { option: "C", correct: false },
     ]);
   });
+
+  it("zeigt Edit- und Delete-Button unter dem Down-Button und deaktiviert sie ohne Auswahl", async () => {
+    const wrapper = await mountEditForm();
+
+    const editButton = wrapper.get('button[title="Edit"]');
+    const deleteButton = wrapper.get('button[title="Delete"]');
+    const buttons = wrapper.findAll("button");
+    const downIndex = buttons.findIndex((b) => b.find("i.bi-arrow-down").exists());
+
+    expect(buttons[downIndex + 1].element).toBe(editButton.element);
+    expect(buttons[downIndex + 2].element).toBe(deleteButton.element);
+    expect(editButton.classes()).toContain("btn-primary");
+    expect(editButton.find("i.bi-pencil-square").exists()).toBe(true);
+    expect(deleteButton.classes()).toContain("btn-danger");
+    expect(deleteButton.find("i.bi-trash").exists()).toBe(true);
+    expect(editButton.attributes("disabled")).toBeDefined();
+    expect(deleteButton.attributes("disabled")).toBeDefined();
+
+    await wrapper.findAll("li.list-group-item")[1].trigger("click");
+
+    expect(wrapper.get('button[title="Edit"]').attributes("disabled")).toBeUndefined();
+    expect(wrapper.get('button[title="Delete"]').attributes("disabled")).toBeUndefined();
+  });
+
+  it("macht die selektierte Option per Edit-Button editierbar", async () => {
+    const wrapper = await mountEditForm();
+
+    await wrapper.findAll("li.list-group-item")[2].trigger("click");
+    await wrapper.get('button[title="Edit"]').trigger("click");
+    await flushPromises();
+
+    const inputs = wrapper.findAll("li.list-group-item input[type='text']");
+    expect(inputs).toHaveLength(1);
+    expect((inputs[0].element as HTMLInputElement).value).toBe("C");
+    expect(wrapper.findAll("li.list-group-item")[2].classes()).toContain("active");
+
+    await inputs[0].setValue("C edited");
+    await wrapper.find("form").trigger("submit");
+
+    const emitted = wrapper.emitted("new-exercise-created");
+    expect(emitted).toBeTruthy();
+    expect((emitted![0][0] as Exercise).options).toEqual([
+      { option: "A", correct: true },
+      { option: "B", correct: false },
+      { option: "C edited", correct: false },
+    ]);
+  });
+
+  it("loescht die selektierte Option per Delete-Button und setzt die Auswahl zurueck", async () => {
+    const wrapper = await mountEditForm();
+
+    await wrapper.findAll("li.list-group-item")[1].trigger("click");
+    await wrapper.get('button[title="Delete"]').trigger("click");
+
+    expect(optionenDerListe(wrapper)).toEqual(["A", "C"]);
+    expect(wrapper.findAll("li.list-group-item").some((li) => li.classes().includes("active"))).toBe(false);
+    expect(wrapper.get('button[title="Delete"]').attributes("disabled")).toBeDefined();
+
+    await wrapper.find("form").trigger("submit");
+
+    const emitted = wrapper.emitted("new-exercise-created");
+    expect(emitted).toBeTruthy();
+    expect((emitted![0][0] as Exercise).options).toEqual([
+      { option: "A", correct: true },
+      { option: "C", correct: false },
+    ]);
+  });
+
+  it("erlaubt das Loeschen der richtigen Antwort und meldet beim Speichern weniger als zwei Optionen", async () => {
+    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+    const wrapper = await mountEditForm();
+
+    await wrapper.findAll("li.list-group-item")[0].trigger("click");
+    await wrapper.get('button[title="Delete"]').trigger("click");
+    await wrapper.findAll("li.list-group-item")[0].trigger("click");
+    await wrapper.get('button[title="Delete"]').trigger("click");
+
+    expect(optionenDerListe(wrapper)).toEqual(["C"]);
+
+    await wrapper.find("form").trigger("submit");
+
+    expect(alertSpy).toHaveBeenCalled();
+    expect(wrapper.emitted("new-exercise-created")).toBeFalsy();
+    alertSpy.mockRestore();
+  });
 });
 
 describe("VueNewExercise: programming exercise", () => {

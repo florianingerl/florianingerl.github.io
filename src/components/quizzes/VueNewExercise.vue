@@ -109,6 +109,12 @@
             <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="selectedIndex === null || allOptions.length <= 1" @click="moveDown">
               <i class="bi bi-arrow-down"></i>
             </button>
+            <button type="button" class="btn btn-sm btn-primary" title="Edit" :disabled="selectedIndex === null" @click="editSelectedOption">
+              <i class="bi bi-pencil-square" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="btn btn-sm btn-danger" title="Delete" :disabled="selectedIndex === null" @click="removeOption">
+              <i class="bi bi-trash" aria-hidden="true"></i>
+            </button>
           </div>
           </div>
           <div class="mb-3 mt-3">
@@ -451,6 +457,19 @@ async function startOptionEdit(idx: number): Promise<void> {
 
 function finishOptionEdit(): void {
   editingOptionIndex.value = null
+}
+
+function editSelectedOption(): void {
+  if (selectedIndex.value === null) return
+  void startOptionEdit(selectedIndex.value)
+}
+
+function removeOption(): void {
+  if (selectedIndex.value === null) return
+  allOptions.value.splice(selectedIndex.value, 1)
+  selectedIndex.value = null
+  editingOptionIndex.value = null
+  optionInputs.value = []
 }
 
 function clearOptions(): void {
