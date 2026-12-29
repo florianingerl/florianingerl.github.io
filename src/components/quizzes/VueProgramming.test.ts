@@ -243,4 +243,50 @@ describe("VueProgramming: coding exercise", () => {
     ).toBe("function add(a, b) {\n  \n}");
     expect(ex.correctlyAnswered).toBeUndefined();
   });
+
+  it("inserts a tab character instead of moving focus to the next control", async () => {
+    const { wrapper } = mountProgramming();
+    const textarea = wrapper.get(".programming-exercise__code").element as HTMLTextAreaElement;
+    textarea.value = "abc";
+    textarea.selectionStart = 2;
+    textarea.selectionEnd = 2;
+
+    const event = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    textarea.dispatchEvent(event);
+    await flushPromises();
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(textarea.value).toBe("ab\tc");
+    expect(textarea.selectionStart).toBe(3);
+    expect(textarea.selectionEnd).toBe(3);
+  });
+
+  it("replaces the selected text with a tab character", async () => {
+    const { wrapper } = mountProgramming();
+    const textarea = wrapper.get(".programming-exercise__code").element as HTMLTextAreaElement;
+    textarea.value = "abcd";
+    textarea.selectionStart = 1;
+    textarea.selectionEnd = 3;
+
+    const event = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    textarea.dispatchEvent(event);
+    await flushPromises();
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(textarea.value).toBe("a\td");
+    expect(textarea.selectionStart).toBe(2);
+  });
+
+  it("leaves Shift+Tab alone for focus navigation", async () => {
+    const { wrapper } = mountProgramming();
+    const textarea = wrapper.get(".programming-exercise__code").element as HTMLTextAreaElement;
+    textarea.value = "abc";
+
+    const event = new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true });
+    textarea.dispatchEvent(event);
+    await flushPromises();
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(textarea.value).toBe("abc");
+  });
 });

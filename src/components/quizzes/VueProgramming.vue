@@ -15,9 +15,11 @@
     <textarea
       v-model="code"
       class="form-control programming-exercise__code"
+      :data-collab-field="codeField()"
       rows="10"
       spellcheck="false"
       :disabled="validating"
+      @keydown.tab="onTab"
     ></textarea>
 
     <div v-if="error" class="alert alert-danger mt-2 mb-2" role="alert">
@@ -42,7 +44,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type {
   Exercise,
   Lang,
@@ -50,6 +52,14 @@ import type {
 } from "@/types/quiz";
 import { validateProgrammingExercise } from "@/api";
 import { fehlerText } from "@/api";
+import {
+  getSnapshot,
+  inSession,
+  onCollabEvent,
+  registerUiStateProvider,
+  sendAction,
+  sendTextSet,
+} from "@/utils/quizCollab";
 import { renderRichText } from "@/utils/richText";
 import {
   programmingSkeleton,
@@ -104,6 +114,74 @@ const validating = ref(false);
 const error = ref("");
 const validationResult = ref<ProgrammingValidationResult | null>(null);
 
+let applyingCollab = false;
+let collabOff: (() => void) | null = null;
+const fieldBase = () => `programming:${props.exercise._id ?? props.exercise.function ?? "p"}`;
+const codeField = () => `${fieldBase()}:code`;
+const stateField = () => `${fieldBase()}:state`;
+
+function programmingState() {
+  return {
+    validationResult: validationResult.value,
+    error: error.value,
+    answered: props.exercise.correctlyAnswered,
+  };
+}
+
+const unregisterUiState = registerUiStateProvider(() => ({
+  fields: { [stateField()]: programmingState() },
+  text: { [codeField()]: { value: code.value, rev: 0 } },
+}));
+
+function sendProgrammingState(): void {
+  if (applyingCollab || !inSession()) return;
+  sendAction("set-field", { fieldId: stateField(), value: programmingState() });
+}
+
+function applyProgrammingState(value: any): void {
+  if (!value || typeof value !== "object") return;
+  const hadAnswered = props.exercise.correctlyAnswered;
+  applyingCollab = true;
+  try {
+    validationResult.value = value.validationResult ?? null;
+    error.value = typeof value.error === "string" ? value.error : "";
+    if (value.answered === true || value.answered === false) props.exercise.correctlyAnswered = value.answered;
+    else delete props.exercise.correctlyAnswered;
+  } finally {
+    applyingCollab = false;
+  }
+  if (hadAnswered !== props.exercise.correctlyAnswered) emit("answered-event");
+}
+
+function applyCollabText(fieldId: string, value: string): void {
+  if (fieldId !== codeField()) return;
+  applyingCollab = true;
+  try {
+    code.value = value;
+    const el = document.querySelector<HTMLTextAreaElement>(
+      `textarea[data-collab-field="${CSS.escape(fieldId)}"]`,
+    );
+    if (el && el.value !== value) {
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      el.value = value;
+      if (document.activeElement === el && start !== null && end !== null) {
+        el.setSelectionRange(start, end);
+      }
+    }
+  } finally {
+    applyingCollab = false;
+  }
+}
+
+function applyCollabSnapshot(snap: any): void {
+  if (!snap) return;
+  const state = snap.fields?.[stateField()];
+  if (state !== undefined) applyProgrammingState(state);
+  const text = snap.text?.[codeField()];
+  if (typeof text?.value === "string") applyCollabText(codeField(), text.value);
+}
+
 function skeleton(): string {
   return programmingSkeleton(
     props.exercise.function ?? "",
@@ -112,15 +190,37 @@ function skeleton(): string {
 }
 
 function initCode(): void {
-  const stored = props.exercise.programmingCode;
-  code.value = stored !== undefined ? stored : skeleton();
-  validationResult.value = null;
-  error.value = "";
+  applyingCollab = true;
+  try {
+    const stored = props.exercise.programmingCode;
+    code.value = stored !== undefined ? stored : skeleton();
+    validationResult.value = null;
+    error.value = "";
+  } finally {
+    applyingCollab = false;
+  }
 }
 
-watch(code, (value) => {
-  props.exercise.programmingCode = value;
-});
+watch(
+  code,
+  (value) => {
+    props.exercise.programmingCode = value;
+    if (inSession() && !applyingCollab) sendTextSet(codeField(), value);
+  },
+  { flush: "sync" },
+);
+
+function onTab(event: KeyboardEvent): void {
+  if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+  event.preventDefault();
+  const el = event.target as HTMLTextAreaElement;
+  const start = el.selectionStart ?? el.value.length;
+  const end = el.selectionEnd ?? start;
+  code.value = el.value.slice(0, start) + "\t" + el.value.slice(end);
+  nextTick(() => {
+    el.selectionStart = el.selectionEnd = start + 1;
+  });
+}
 
 async function validate(): Promise<void> {
   if (validating.value) return;
@@ -140,8 +240,10 @@ async function validate(): Promise<void> {
     props.exercise.correctlyAnswered = result.passed;
     emit("answered-event");
     emit("validated-event", { correct: result.passed });
+    sendProgrammingState();
   } catch (e) {
     error.value = fehlerText(e, "Validation failed.");
+    sendProgrammingState();
   } finally {
     validating.value = false;
   }
@@ -161,6 +263,7 @@ function showSolution(): void {
     props.exercise.correctlyAnswered = false;
   }
   emit("answered-event");
+  sendProgrammingState();
 }
 
 function retry(): void {
@@ -169,9 +272,26 @@ function retry(): void {
   error.value = "";
   props.exercise.correctlyAnswered = undefined;
   emit("answered-event");
+  sendProgrammingState();
 }
 
-onMounted(initCode);
+onMounted(() => {
+  initCode();
+  const snap = getSnapshot();
+  if (snap) applyCollabSnapshot(snap);
+  collabOff = onCollabEvent((ev: any) => {
+    if (ev.kind === "snapshot") {
+      applyCollabSnapshot(ev.snapshot);
+    } else if (ev.kind === "action") {
+      const a = ev.action;
+      const fieldId = a?.payload?.fieldId || a?.fieldId;
+      if (a?.type === "set-field" && fieldId === stateField()) applyProgrammingState(a?.payload?.value);
+    } else if (ev.kind === "text-set" || ev.kind === "text-op") {
+      applyCollabText(ev.fieldId, ev.value ?? "");
+    }
+  });
+});
+onBeforeUnmount(() => { collabOff?.(); unregisterUiState(); });
 watch(() => props.exercise._id, initCode);
 </script>
 

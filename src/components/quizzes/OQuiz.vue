@@ -793,14 +793,27 @@ watch(
 
 async function beiValidiert(payload: { correct: boolean }): Promise<void> {
   calcScore();
-  if (inSession() && !getIsHost()) return;
-  const id = aktuelle.value?._id;
+  await handleValidierung(aktuelle.value?._id, payload.correct, true);
+}
+
+async function handleValidierung(
+  id: string | undefined,
+  correct: boolean,
+  broadcast: boolean,
+): Promise<void> {
   if (!id) return;
+  if (broadcast && inSession()) {
+    sendAction("validated", { exerciseId: id, correct });
+  }
+  if (inSession() && !getIsHost()) return;
   const anfrage = ++scoreAnfrage;
   try {
-    const score = await recordExerciseScore(id, payload.correct);
+    const score = await recordExerciseScore(id, correct);
     if (anfrage !== scoreAnfrage) return;
     wendeScoreAn(id, score);
+    if (inSession()) {
+      sendAction("score-update", { exerciseId: id, score });
+    }
   } catch (e) {
     console.warn("Score konnte nicht gespeichert werden: " + (e as Error).message);
   }
@@ -1089,6 +1102,13 @@ collabOff = onCollabEvent((ev: any) => {
       } else if (j === -1) {
         questions.value.push(gespeicherte);
       }
+    }
+    else if (a?.type === 'validated' && typeof a?.payload?.exerciseId === 'string') {
+      calcScore();
+      void handleValidierung(a.payload.exerciseId, !!a.payload.correct, false);
+    }
+    else if (a?.type === 'score-update' && a?.payload?.exerciseId && a?.payload?.score) {
+      wendeScoreAn(a.payload.exerciseId, a.payload.score as ExerciseScoreResponse);
     }
   }
 });
