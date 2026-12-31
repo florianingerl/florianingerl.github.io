@@ -232,9 +232,8 @@ const REFUND_CONTENT: Record<AppLocale, RefundContent> = {
     ],
     allOrNothingOwnEffortHeading: "2.2. Nachweis des eigenen Aufwandes",
     allOrNothingOwnEffortParas: [
-      "Im Extremfall, wenn ich bei dir weder einen Lernfortschritt noch viel eigenen Aufwand wahrnehme und deine Bestehenswahrscheinlichkeit sehr, sehr niedrig einschätze, kann ich dir nach einer Nachhilfestunde Übungen zum Selbstlösen geben.",
-      "Nach einem Treffen kann ich dir jederzeit Übungen geben, die du selbst löst. Wenn du diese Übungen nicht selbst löst, bekommst du am Ende weder das Geld zurück noch eine weitere Nachhilfestunde.",
-      "Die Übungen müssen Quiz-Übungen mit Lösungen von meiner Website sein und ich muss sie selbst in 15 Minuten lösen können (also leichte Übungen, die man auswendig lernen kann).",
+      "Nach einem Treffen kann ich dir jederzeit �bungen geben, die du selbst l�st. Wenn du diese �bungen nicht selbst l�st, bekommst du am Ende weder das Geld zur�ck noch eine weitere Nachhilfestunde.",
+      "Die �bungen m�ssen Quiz-�bungen mit L�sungen von meiner Website sein und ich muss sie selbst in 15 Minuten l�sen k�nnen (also leichte �bungen, die man auswendig lernen kann).",
     ],
     allOrNothingEvidenceHeading: "2.1. Bilder von der Einsicht",
   },
@@ -266,7 +265,6 @@ const REFUND_CONTENT: Record<AppLocale, RefundContent> = {
     ],
     allOrNothingOwnEffortHeading: "2.2. Proof of own effort",
     allOrNothingOwnEffortParas: [
-      "In extreme cases, if I notice neither any progress in your learning nor much effort on your part and I assess your chances of passing as very, very low, I can give you exercises to solve yourself after a tutoring session.",
       "After a meeting, I can always give you exercises to solve yourself. If you don't solve these exercises yourself, you will neither get the money back in the end nor receive another private tuition session.",
       "The exercises must be quiz exercises with solutions from my website and I need to be able to solve them myself in 15 minutes (so easy exercises that can be learned by heart).",
     ],
@@ -300,9 +298,8 @@ const REFUND_CONTENT: Record<AppLocale, RefundContent> = {
     ],
     allOrNothingOwnEffortHeading: "2.2. Preuve de l'effort personnel",
     allOrNothingOwnEffortParas: [
-      "Dans un cas extrême, si je ne constate chez toi ni progrès dans l'apprentissage ni beaucoup d'efforts personnels et si j'estime tes chances de réussite très, très faibles, je peux te donner des exercices à résoudre toi-même après une séance de cours.",
-      "Après une séance, je peux toujours te donner des exercices à résoudre toi-même. Si tu ne résous pas ces exercices toi-même, tu ne récupéreras ni l'argent à la fin ni une autre séance de cours particuliers.",
-      "Les exercices doivent être des exercices de type quiz avec des solutions sur mon site web et je dois pouvoir les résoudre moi-même en 15 minutes (donc des exercices faciles qui peuvent être appris par cœur).",
+      "Apr�s une s�ance, je peux toujours te donner des exercices � r�soudre toi-m�me. Si tu ne r�sous pas ces exercices toi-m�me, tu ne r�cup�reras ni l'argent � la fin ni une autre s�ance de cours particuliers.",
+      "Les exercices doivent �tre des exercices de type quiz avec des solutions sur mon site web et je dois pouvoir les r�soudre moi-m�me en 15 minutes (donc des exercices faciles qui peuvent �tre appris par cour).",
     ],
     allOrNothingEvidenceHeading: "2.1. Photos de la consultation des copies",
   },
@@ -334,9 +331,8 @@ const REFUND_CONTENT: Record<AppLocale, RefundContent> = {
     ],
     allOrNothingOwnEffortHeading: "2.2. Prueba del esfuerzo propio",
     allOrNothingOwnEffortParas: [
-      "En un caso extremo, si no observo en ti ni avances en el aprendizaje ni mucho esfuerzo propio y considero que tus posibilidades de aprobar son muy, muy bajas, puedo darte ejercicios para resolver por tu cuenta después de una clase particular.",
-      "Después de una reunión, siempre puedo darte ejercicios para que los resuelvas por tu cuenta. Si no resuelves estos ejercicios por tu cuenta, no recuperarás el dinero al final ni recibirás otra clase particular.",
-      "Los ejercicios deben ser ejercicios de tipo quiz con soluciones de mi sitio web y yo debo poder resolverlos yo mismo en 15 minutos (es decir, ejercicios fáciles que se puedan aprender de memoria).",
+      "Despu�s de una reuni�n, siempre puedo darte ejercicios para que los resuelvas por tu cuenta. Si no resuelves estos ejercicios por tu cuenta, no recuperar�s el dinero al final ni recibir�s otra clase particular.",
+      "Los ejercicios deben ser ejercicios de tipo quiz con soluciones de mi sitio web y yo debo poder resolverlos yo mismo en 15 minutos (es decir, ejercicios f�ciles que se puedan aprender de memoria).",
     ],
     allOrNothingEvidenceHeading: "2.1. Fotos de la revisión del examen",
   },
@@ -368,8 +364,7 @@ const REFUND_CONTENT: Record<AppLocale, RefundContent> = {
     ],
     allOrNothingOwnEffortHeading: "2.2. Prova dell'impegno personale",
     allOrNothingOwnEffortParas: [
-      "In un caso estremo, se non noto in te né progressi nell'apprendimento né molto impegno personale e ritengo la tua probabilità di superare l'esame molto, molto bassa, posso darti esercizi da risolvere da solo dopo una lezione.",
-      "Dopo un incontro, posso sempre darti esercizi da risolvere da solo. Se non risolvi questi esercizi da solo, alla fine non riceverai indietro i soldi né un'altra lezione privata.",
+      "Dopo un incontro, posso sempre darti esercizi da risolvere da solo. Se non risolvi questi esercizi da solo, alla fine non riceverai indietro i soldi n� un'altra lezione privata.",
       "Gli esercizi devono essere esercizi di tipo quiz con soluzioni dal mio sito web e io devo poterli risolvere da solo in 15 minuti (quindi esercizi facili che si possono imparare a memoria).",
     ],
     allOrNothingEvidenceHeading: "2.1. Foto della consultazione della prova",
